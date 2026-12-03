@@ -22,7 +22,7 @@ Before running the workflow, create your own Telegram API application and add th
 - `NN_API_HASH` — your app's API hash.
 - `NN_GOOGLE_SERVICES_JSON_B64` — base64-encoded Firebase `google-services.json` for Android package `com.bgf09.nn.web`.
 
-Create a Firebase Android app with package name `com.bgf09.nn.web`, download its `google-services.json`, and encode it locally with `base64 google-services.json | tr -d '\\n'`. Save the output as the `NN_GOOGLE_SERVICES_JSON_B64` secret. Add all three secrets in **Settings → Secrets and variables → Actions**. Do not commit the config or paste it into chat. The workflow checks that the Firebase file matches NN's separate package name and stops if a required secret is missing.
+Create a Firebase Android app with package name `com.bgf09.nn.web`, download its `google-services.json`, and encode it locally with `base64 google-services.json | tr -d '\n'`. Save the output as the `NN_GOOGLE_SERVICES_JSON_B64` secret. Add all three secrets in **Settings → Secrets and variables → Actions**. Do not commit the config or paste it into chat. The workflow checks that the Firebase file matches NN's separate package name and stops if a required secret is missing.
 
 Then open **Actions → Build NN Android → Run workflow**. The resulting debug APK is uploaded as the `NN-debug-apk` artifact. It is a test build, not a Play Store release.
 

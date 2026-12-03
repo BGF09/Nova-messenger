@@ -59,10 +59,8 @@ def main() -> None:
             raise RuntimeError("NN_API_ID must be a positive numeric Telegram API ID.")
         if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
             raise RuntimeError("NN_API_HASH must be a 32-character hexadecimal API hash.")
+        print("Telegram API credentials validated; Telegram login is enabled.")
     else:
-        print("Telegram login enabled; NN API credentials passed validation.")
-
-    if offline_demo:
         api_id = "0"
         api_hash = ""
         print("Building NN in local offline demo mode; Telegram login and chats are disabled.")
@@ -74,8 +72,10 @@ def main() -> None:
         "APP_PACKAGE=com.bgf09.nn",
     )
 
-    # Keep Android 10 devices in the supported range even if upstream changes its default.
+    # Match the upstream Android 6.0 baseline in both app and native library modules.
+    # The current Telegram dependency/native stack does not declare support below API 23.
     replace_regex_once(app_gradle, r"^\s*minSdk\s+\d+\s*$", "        minSdk 23")
+    replace_regex_once(module_gradle, r"^\s*minSdk\s+\d+\s*$", "        minSdk 23")
 
     if offline_demo:
         # The enabled launcher alias opens an offline-only screen, not LoginActivity.

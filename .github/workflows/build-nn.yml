@@ -31,6 +31,22 @@ jobs:
       - name: Check out NN overlay
         uses: actions/checkout@v4
 
+      - name: Validate Telegram API credentials
+        shell: bash
+        run: |
+          if [[ -z "$NN_API_ID" || -z "$NN_API_HASH" ]]; then
+            echo "::error::Missing NN_API_ID or NN_API_HASH. Add both as GitHub Actions secrets; do not copy credentials from the official Telegram app."
+            exit 1
+          fi
+          if ! [[ "$NN_API_ID" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::NN_API_ID must be a positive numeric value."
+            exit 1
+          fi
+          if ! [[ "$NN_API_HASH" =~ ^[0-9a-fA-F]{32}$ ]]; then
+            echo "::error::NN_API_HASH must be exactly 32 hexadecimal characters."
+            exit 1
+          fi
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:

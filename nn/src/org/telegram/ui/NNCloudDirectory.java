@@ -7,6 +7,7 @@ import com.google.android.gms.tasks.TaskCompletionSource;
 import com.google.firebase.auth.AuthResult;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.QuerySnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.functions.FirebaseFunctions;
 import com.google.firebase.functions.HttpsCallableResult;
@@ -66,6 +67,13 @@ public final class NNCloudDirectory {
                         .addOnFailureListener(source::setException)
         ).addOnFailureListener(source::setException);
         return source.getTask();
+    }
+
+    public static Task<QuerySnapshot> getAdmins() {
+        return FirebaseFirestore.getInstance()
+                .collection("nnUserDirectory")
+                .whereEqualTo("role", "admin")
+                .get();
     }
 
     public static Task<HttpsCallableResult> setRole(String uid, String role) {

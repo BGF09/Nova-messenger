@@ -126,7 +126,7 @@ public class NNOwnerConsoleActivity extends BaseFragment {
                         names.append("Пока никого нет.");
                     } else {
                         for (DocumentSnapshot admin : snapshot.getDocuments()) {
-                            names.append("• ").append(admin.getId()).append('\\n');
+                            names.append("• ").append(admin.getId()).append(System.lineSeparator());
                         }
                     }
                     adminsList.setText(names.toString());

@@ -82,14 +82,14 @@ public class NNSettingsActivity extends BaseFragment {
         animationCard.addView(durationValue);
 
         SeekBar durationBar = new SeekBar(context);
-        durationBar.setMax(8);
-        int currentDuration = NNVisualSettings.getProfileAnimationDuration(context);
-        durationBar.setProgress(Math.max(0, Math.min(8, (currentDuration - 100) / 62)));
+        durationBar.setMax(20);
+        int currentDuration = NNVisualSettings.getSavedProfileAnimationDuration(context);
+        durationBar.setProgress(Math.max(0, Math.min(20, Math.round((currentDuration - 100) / 25.0f))));
         durationBar.setEnabled(smoothSwitch.isChecked());
         animationCard.addView(durationBar, new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, dp(42)));
 
-        updateDurationLabel(durationValue, 100 + durationBar.getProgress() * 62);
+        updateDurationLabel(durationValue, 100 + durationBar.getProgress() * 25);
         smoothSwitch.setOnCheckedChangeListener((buttonView, checked) -> {
             NNVisualSettings.setSmoothAnimationsEnabled(context, checked);
             durationBar.setEnabled(checked);
@@ -97,7 +97,7 @@ public class NNSettingsActivity extends BaseFragment {
         durationBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
-                int duration = 100 + progress * 62;
+                int duration = 100 + progress * 25;
                 updateDurationLabel(durationValue, duration);
                 NNVisualSettings.setProfileAnimationDuration(context, duration);
             }

@@ -41,26 +41,28 @@ def main() -> None:
     settings_activity = root / "TMessagesProj/src/main/java/org/telegram/ui/SettingsActivity.java"
     profile_activity = root / "TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java"
     standalone_manifest = root / "TMessagesProj/config/release/AndroidManifest_standalone.xml"
+    main_manifest = root / "TMessagesProj/src/main/AndroidManifest.xml"
     app_gradle = root / "TMessagesProj_AppStandalone/build.gradle"
     module_gradle = root / "TMessagesProj/build.gradle"
 
-    for required in (gradle_properties, build_vars, settings_activity, profile_activity, standalone_manifest, app_gradle, module_gradle):
+    for required in (gradle_properties, build_vars, settings_activity, profile_activity, standalone_manifest, main_manifest, app_gradle, module_gradle):
         if not required.is_file():
             raise RuntimeError(f"Expected upstream source file is missing: {required}")
 
     api_id = os.environ.get("NN_API_ID", "").strip()
     api_hash = os.environ.get("NN_API_HASH", "").strip()
-    # Never produce an APK with placeholder Telegram credentials. Such an APK
-    # installs but cannot authenticate; failing early is safer than shipping a broken login.
-    if not api_id or not api_hash:
-        raise RuntimeError(
-            "Missing Telegram API credentials. Add NN_API_ID and NN_API_HASH "
-            "as GitHub Actions secrets before building NN."
-        )
-    if not api_id.isdigit() or int(api_id) <= 0:
-        raise RuntimeError("NN_API_ID must be a positive numeric Telegram API ID.")
-    if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
-        raise RuntimeError("NN_API_HASH must be a 32-character hexadecimal API hash.")
+    # Without credentials build an explicitly local demo instead of launching
+    # Telegram's phone-login flow with invalid APP_ID/APP_HASH values.
+    offline_demo = not api_id and not api_hash
+    if not offline_demo:
+        if not api_id.isdigit() or int(api_id) <= 0:
+            raise RuntimeError("NN_API_ID must be a positive numeric Telegram API ID.")
+        if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
+            raise RuntimeError("NN_API_HASH must be a 32-character hexadecimal API hash.")
+    else:
+        api_id = "0"
+        api_hash = ""
+        print("Building NN in local offline demo mode; Telegram login and chats are disabled.")
 
     # Separate Android package: installing NN will not replace org.telegram.messenger.
     replace_regex_once(
@@ -71,6 +73,25 @@ def main() -> None:
 
     # Keep Android 10 devices in the supported range even if upstream changes its default.
     replace_regex_once(app_gradle, r"^\s*minSdk\s+\d+\s*$", "        minSdk 23")
+
+    if offline_demo:
+        # The enabled launcher alias opens an offline-only screen, not LoginActivity.
+        replace_once(
+            main_manifest,
+            'android:name="org.telegram.messenger.DefaultIcon"\n            android:targetActivity="org.telegram.ui.LaunchActivity"',
+            'android:name="org.telegram.messenger.DefaultIcon"\n            android:targetActivity="org.telegram.ui.NNOfflineDemoActivity"',
+        )
+        replace_once(
+            standalone_manifest,
+            '        <activity-alias\n            android:enabled="false"\n            android:name="org.telegram.messenger.VintageIcon"',
+            '        <activity\n'
+            '            android:name="org.telegram.ui.NNOfflineDemoActivity"\n'
+            '            android:theme="@android:style/Theme.Material.Light.NoActionBar"\n'
+            '            android:exported="false" />\n\n'
+            '        <activity-alias\n'
+            '            android:enabled="false"\n'
+            '            android:name="org.telegram.messenger.VintageIcon"',
+        )
 
     # Do not reuse the official app's API credentials or enable official-only capabilities.
     replace_regex_once(build_vars, r"public static int APP_ID = \d+;", f"public static int APP_ID = {int(api_id)};")

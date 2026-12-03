@@ -16,7 +16,9 @@ NN is an unofficial Android client project built from the public Telegram Androi
 The build follows the upstream compilation guide and checks out the official source at build time:
 https://github.com/TelegramMessenger/Telegram-Android
 
-The build can run without repository secrets. In this offline/test mode, the patch sets Telegram API credentials to empty placeholders rather than reusing credentials from the official Telegram app. **The APK may compile, but Telegram sign-in will not work until you add your own `NN_API_ID` and `NN_API_HASH` secrets.** Never use another app's private credentials.
+A successful build requires your own Telegram API credentials stored as GitHub Actions secrets named `NN_API_ID` and `NN_API_HASH`. The workflow checks both values before compiling and stops with a clear error if either is missing or malformed. It will not create an APK containing placeholder credentials, because that APK cannot sign in. Register your own application at https://my.telegram.org/apps; never copy credentials from the official Telegram app or another developer.
+
+The standalone Afat build includes `armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64` CPU architectures. Its upstream minimum Android version is API 23 (Android 6.0), so Android 10 (API 29), including HONOR 30S, is within the declared OS range. This broad ABI/minimum-version setting does not by itself prove that every device-specific login crash is fixed; a runtime crash still needs its Logcat error to identify the exact cause.
 
 Firebase is optional. If you add `NN_GOOGLE_SERVICES_JSON_B64` for Android package `com.bgf09.nn.web`, the workflow includes that Firebase configuration. Without it, the build skips Firebase configuration; cloud roles, shared visual IDs, and Owner Console are unavailable. Local appearance settings and demo profile previews are intended to remain available.
 

@@ -1,0 +1,31 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // NN virtual numbers and labels are public to signed-in NN clients.
+    // Only trusted Cloud Functions (Admin SDK) may write these records.
+    match /nnPublicProfiles/{telegramUserId} {
+      allow read: if request.auth != null;
+      allow create, update, delete: if false;
+    }
+
+    // User directory metadata is intentionally server-managed.
+    match /nnUserDirectory/{uid} {
+      allow read: if request.auth != null
+        && (request.auth.uid == uid
+          || request.auth.token.nnRole in ['owner', 'admin']);
+      allow write: if false;
+    }
+
+    match /nnAuditLog/{entryId} {
+      allow read: if request.auth != null
+        && request.auth.token.nnRole in ['owner', 'admin'];
+      allow write: if false;
+    }
+
+    // Default deny. No client can grant itself a role or edit a virtual number.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

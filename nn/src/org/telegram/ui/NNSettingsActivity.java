@@ -62,11 +62,11 @@ public class NNSettingsActivity extends BaseFragment {
         intro.setPadding(dp(4), 0, dp(4), dp(16));
         content.addView(intro);
 
-        Button ownerConsoleButton = new Button(context);
-        ownerConsoleButton.setText("Открыть NN Owner Console");
-        ownerConsoleButton.setOnClickListener(v -> presentFragment(new NNOwnerConsoleActivity()));
-        content.addView(ownerConsoleButton, new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        TextView cloudNote = makeText(context,
+                "Облачные функции NN временно отключены в автономной сборке. Настройки и макеты работают локально.",
+                0xFF586174, 13, Typeface.NORMAL);
+        cloudNote.setPadding(dp(4), 0, dp(4), dp(14));
+        content.addView(cloudNote);
 
         LinearLayout animationCard = makeCard(context);
         TextView animationTitle = makeText(context, "Плавность интерфейса", 0xFF172033, 17, Typeface.BOLD);

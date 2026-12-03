@@ -1,0 +1,15 @@
+{
+  "name": "nn-client-project",
+  "private": true,
+  "description": "NN Android overlay and Firebase backend deployment tools",
+  "scripts": {
+    "deploy:nn": "firebase deploy --only functions:nn,firestore:rules",
+    "lint:nn-functions": "node --check functions/index.js"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0"
+  },
+  "devDependencies": {
+    "firebase-tools": "^14.12.0"
+  }
+}

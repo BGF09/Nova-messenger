@@ -24,6 +24,11 @@ import org.telegram.ui.ActionBar.BaseFragment;
  * A local-only profile mockup. It never logs in as, edits, or copies another account.
  */
 public class NNProfilePreviewActivity extends BaseFragment {
+
+    @Override
+    protected boolean useSimpleActionBar() {
+        return true;
+    }
     private final long previewUserId;
 
     public NNProfilePreviewActivity(long userId) {
@@ -32,9 +37,9 @@ public class NNProfilePreviewActivity extends BaseFragment {
 
     @Override
     public View createView(Context context) {
-        actionBar.setBackButtonImage(R.drawable.ic_ab_back);
-        actionBar.setTitle("Макет профиля NN");
-        actionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
+        simpleActionBar.setBackButtonImage(R.drawable.ic_ab_back);
+        simpleActionBar.setTitle("Макет профиля NN");
+        simpleActionBar.setActionBarMenuOnItemClick(new ActionBar.ActionBarMenuOnItemClick() {
             @Override
             public void onItemClick(int id) {
                 if (id == -1) {

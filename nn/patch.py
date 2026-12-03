@@ -153,38 +153,10 @@ def main() -> None:
                     AndroidUtilities.navigationBarHeight + dp(20)));
         }
 """
-    profile_number = """        if (userId != 0) {
-            TextView nnVirtualNumberView = new TextView(context);
-            nnVirtualNumberView.setTextColor(Color.WHITE);
-            nnVirtualNumberView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
-            nnVirtualNumberView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-            nnVirtualNumberView.setGravity(Gravity.CENTER);
-            nnVirtualNumberView.setPadding(dp(12), 0, dp(12), 0);
-            GradientDrawable nnNumberBackground = new GradientDrawable();
-            nnNumberBackground.setColor(0xFF202C43);
-            nnNumberBackground.setCornerRadius(dp(18));
-            nnVirtualNumberView.setBackground(nnNumberBackground);
-            nnVirtualNumberView.setVisibility(View.GONE);
-            frameLayout.addView(nnVirtualNumberView, LayoutHelper.createFrame(
-                    LayoutHelper.WRAP_CONTENT, 34, Gravity.BOTTOM | Gravity.LEFT, 16, 0, 0,
-                    AndroidUtilities.navigationBarHeight + dp(74)));
-            NNCloudDirectory.getPublicProfile(context, userId).addOnSuccessListener(snapshot -> {
-                if (snapshot != null && snapshot.exists() && nnVirtualNumberView.getParent() != null) {
-                    String number = snapshot.getString("virtualNumber");
-                    String label = snapshot.getString("label");
-                    if (number != null && !number.isEmpty()) {
-                        nnVirtualNumberView.setText((label == null ? "NN ID" : label) + " · " + number);
-                        nnVirtualNumberView.setVisibility(View.VISIBLE);
-                    }
-                }
-            });
-        }
-"""
     replace_once(
         profile_activity,
         "        frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));\n",
         "        frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));\n"
-        + profile_number
         + profile_button,
     )
 

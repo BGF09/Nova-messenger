@@ -121,7 +121,7 @@ public class NNOwnerConsoleActivity extends BaseFragment {
         adminsList.setPadding(dp(4), dp(6), dp(4), dp(8));
         refreshAdmins.setOnClickListener(v -> NNCloudDirectory.getAdmins()
                 .addOnSuccessListener(snapshot -> {
-                    StringBuilder names = new StringBuilder("Администраторы NN:\\n");
+                    StringBuilder names = new StringBuilder("Администраторы NN:\n");
                     if (snapshot.isEmpty()) {
                         names.append("Пока никого нет.");
                     } else {

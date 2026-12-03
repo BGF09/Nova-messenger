@@ -62,6 +62,12 @@ public class NNSettingsActivity extends BaseFragment {
         intro.setPadding(dp(4), 0, dp(4), dp(16));
         content.addView(intro);
 
+        Button ownerConsoleButton = new Button(context);
+        ownerConsoleButton.setText("Открыть NN Owner Console");
+        ownerConsoleButton.setOnClickListener(v -> presentFragment(new NNOwnerConsoleActivity()));
+        content.addView(ownerConsoleButton, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+
         LinearLayout animationCard = makeCard(context);
         TextView animationTitle = makeText(context, "Плавность интерфейса", 0xFF172033, 17, Typeface.BOLD);
         animationTitle.setPadding(0, 0, 0, dp(8));

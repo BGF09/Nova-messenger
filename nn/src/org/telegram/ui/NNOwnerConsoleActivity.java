@@ -149,7 +149,7 @@ public class NNOwnerConsoleActivity extends BaseFragment {
                     NNCloudDirectory.getCurrentRole(context)
                             .addOnSuccessListener(role -> {
                                 currentRole = role == null ? "user" : role;
-                                String title = "Owner".equals(currentRole) ? "OWNER"
+                                String title = "owner".equals(currentRole) ? "OWNER"
                                         : "admin".equals(currentRole) ? "ADMIN" : "USER";
                                 roleValue.setText("Роль: " + title);
                                 adminTools.setVisibility(

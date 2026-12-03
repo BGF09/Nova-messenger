@@ -74,6 +74,10 @@ jobs:
             telegram-source/TMessagesProj/src/main/java/org/telegram/ui/NNSettingsActivity.java
           install -D nn/src/org/telegram/ui/NNProfilePreviewActivity.java \
             telegram-source/TMessagesProj/src/main/java/org/telegram/ui/NNProfilePreviewActivity.java
+          install -D nn/src/org/telegram/ui/NNCloudDirectory.java \
+            telegram-source/TMessagesProj/src/main/java/org/telegram/ui/NNCloudDirectory.java
+          install -D nn/src/org/telegram/ui/NNOwnerConsoleActivity.java \
+            telegram-source/TMessagesProj/src/main/java/org/telegram/ui/NNOwnerConsoleActivity.java
           install -D nn/res/drawable/nn_launcher.xml \
             telegram-source/TMessagesProj/src/main/res/drawable/nn_launcher.xml
           python3 nn/patch.py telegram-source

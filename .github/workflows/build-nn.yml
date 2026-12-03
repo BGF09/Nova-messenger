@@ -14,6 +14,7 @@ jobs:
     env:
       NN_API_ID: ${{ secrets.NN_API_ID }}
       NN_API_HASH: ${{ secrets.NN_API_HASH }}
+      NN_GOOGLE_SERVICES_JSON_B64: ${{ secrets.NN_GOOGLE_SERVICES_JSON_B64 }}
     steps:
       - name: Check out NN overlay
         uses: actions/checkout@v4
@@ -21,8 +22,8 @@ jobs:
       - name: Check Telegram API secrets
         shell: bash
         run: |
-          if [[ -z "$NN_API_ID" || -z "$NN_API_HASH" ]]; then
-            echo "::error::Add NN_API_ID and NN_API_HASH in Settings > Secrets and variables > Actions."
+          if [[ -z "$NN_API_ID" || -z "$NN_API_HASH" || -z "$NN_GOOGLE_SERVICES_JSON_B64" ]]; then
+            echo "::error::Add NN_API_ID, NN_API_HASH and NN_GOOGLE_SERVICES_JSON_B64 in Settings > Secrets and variables > Actions."
             exit 1
           fi
 
@@ -49,6 +50,20 @@ jobs:
         run: |
           git clone --depth 1 --recurse-submodules --shallow-submodules \
             https://github.com/TelegramMessenger/Telegram-Android.git telegram-source
+
+      - name: Install NN Firebase configuration
+        shell: bash
+        run: |
+          printf '%s' "$NN_GOOGLE_SERVICES_JSON_B64" | base64 --decode > telegram-source/TMessagesProj/google-services.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config = json.loads(Path('telegram-source/TMessagesProj/google-services.json').read_text())
+          clients = config.get('client', [])
+          if not any(c.get('client_info', {}).get('android_client_info', {}).get('package_name') == 'com.bgf09.nn.web' for c in clients):
+              raise SystemExit('Firebase config must contain Android package com.bgf09.nn.web')
+          print('Firebase config package verified.')
+          PY
 
       - name: Apply NN overlay
         shell: bash

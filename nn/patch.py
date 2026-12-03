@@ -50,10 +50,17 @@ def main() -> None:
 
     api_id = os.environ.get("NN_API_ID", "").strip()
     api_hash = os.environ.get("NN_API_HASH", "").strip()
-    if not api_id.isdigit() or int(api_id) <= 0:
-        raise RuntimeError("Set the NN_API_ID Actions secret to your own numeric Telegram API ID.")
-    if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
-        raise RuntimeError("Set the NN_API_HASH Actions secret to your own 32-character API hash.")
+    if api_id or api_hash:
+        if not api_id.isdigit() or int(api_id) <= 0:
+            raise RuntimeError("NN_API_ID must be a positive numeric Telegram API ID.")
+        if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
+            raise RuntimeError("NN_API_HASH must be a 32-character hexadecimal API hash.")
+    else:
+        # Build-only mode: never copy credentials from the official Telegram app.
+        # Telegram sign-in will remain unavailable until the user supplies their own API credentials.
+        api_id = "0"
+        api_hash = ""
+        print("WARNING: building without Telegram API credentials; Telegram sign-in will not work.")
 
     # Separate Android package: installing NN will not replace org.telegram.messenger.
     replace_regex_once(
@@ -64,7 +71,7 @@ def main() -> None:
 
     # Do not reuse the official app's API credentials or enable official-only capabilities.
     replace_regex_once(build_vars, r"public static int APP_ID = \d+;", f"public static int APP_ID = {int(api_id)};")
-    replace_regex_once(build_vars, r'public static String APP_HASH = "[0-9a-fA-F]+";', f'public static String APP_HASH = "{api_hash}";')
+    replace_regex_once(build_vars, r'public static String APP_HASH = "[^"]*";', f'public static String APP_HASH = "{api_hash}";')
     replace_once(
         build_vars,
         'public static String PLAYSTORE_APP_URL = "https://play.google.com/store/apps/details?id=org.telegram.messenger";',

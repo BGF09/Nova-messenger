@@ -274,15 +274,6 @@ public class NNOwnerConsoleActivity extends BaseFragment {
         root.addView(card, params);
     }
 
-    private static void prompt(Context context, String title, ValueHandler handler) {
-        EditText input = input(context, title);
-        new android.app.AlertDialog.Builder(context)
-                .setTitle(title)
-                .setView(input)
-                .setNegativeButton("Отмена", null)
-                .setPositiveButton("OK", (dialog, which) -> handler.accept(input.getText().toString().trim()))
-                .show();
-    }
 
     private static String messageFor(Exception error) {
         if (error instanceof FirebaseFunctionsException) {

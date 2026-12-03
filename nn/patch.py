@@ -114,12 +114,12 @@ def main() -> None:
     replace_once(standalone_manifest, 'android:icon="@mipmap/ic_launcher_sa"', 'android:icon="@drawable/nn_launcher"')
     replace_once(standalone_manifest, 'android:roundIcon="@mipmap/ic_launcher_sa"', 'android:roundIcon="@drawable/nn_launcher"')
 
-    # Add NN settings as the first entry in the main Settings list.
+    # Add NN settings before Telegram account settings in the main Settings list.
     replace_once(
         settings_activity,
-        "        final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;",
+        "        items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top,",
         '        items.add(SettingCell.Factory.of(28, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_account, "Настройки NN", "Плавность и локальные макеты"));\n'
-        "        final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;",
+        "        items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top,",
     )
     replace_once(
         settings_activity,

@@ -1,0 +1,10 @@
+node_modules/
+functions/node_modules/
+.firebase/
+firebase-debug.log
+firestore-debug.log
+*.service-account.json
+service-account*.json
+google-services.json
+.env
+.env.*

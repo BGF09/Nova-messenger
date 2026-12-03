@@ -1,0 +1,18 @@
+{
+  "name": "nn-cloud-functions",
+  "private": true,
+  "description": "Server-side roles and virtual profile labels for NN",
+  "main": "index.js",
+  "engines": {
+    "node": "22"
+  },
+  "scripts": {
+    "lint": "node --check index.js",
+    "emulate": "firebase emulators:start --only functions,firestore",
+    "deploy": "firebase deploy --only functions:nn,firestore:rules"
+  },
+  "dependencies": {
+    "firebase-admin": "^13.4.0",
+    "firebase-functions": "^6.4.0"
+  }
+}

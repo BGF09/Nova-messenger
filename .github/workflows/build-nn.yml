@@ -31,7 +31,7 @@ jobs:
       - name: Install Android build packages
         shell: bash
         run: |
-          yes | sdkmanager --licenses >/dev/null
+          # setup-android@v4 already accepts Android SDK licenses.
           sdkmanager --install \
             "platforms;android-36" \
             "build-tools;36.0.0" \

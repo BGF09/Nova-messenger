@@ -34,7 +34,7 @@ The cloud layer is optional until Firebase is configured and deployed. It uses F
 
 1. In Firebase Console, enable **Authentication → Sign-in method → Anonymous**, and create a Cloud Firestore database.
 2. Add the Android app with package name `com.bgf09.nn.web`, download its `google-services.json`, and store its Base64 value as the `NN_GOOGLE_SERVICES_JSON_B64` GitHub Actions secret.
-3. Build and install NN. Open **Settings → Настройки NN → Открыть NN Owner Console** and copy your Firebase UID. This is an identifier, not a password.
+3. Build and install NN. Open **Settings → Настройки NN → Открыть NN Owner Console** and copy your Firebase UID. The same screen shows your own numeric Telegram user ID for the owner setup script. These IDs are identifiers, not passwords.
 4. On a computer, install Node.js 22. In this repository run `npm install` and `npm --prefix functions install`. Then run `npx firebase login` and `npx firebase use --add` to select your Firebase project.
 5. Deploy the rules and role functions with `npm run deploy:nn`.
 6. In Firebase Console → Project settings → Service accounts, create a private key for the Firebase Admin SDK. Keep that JSON file outside this repository. Do not upload it to GitHub or send it in chat.

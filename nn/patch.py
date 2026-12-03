@@ -69,7 +69,7 @@ def main() -> None:
         'public static String PLAYSTORE_APP_URL = "https://play.google.com/store/apps/details?id=org.telegram.messenger";',
         'public static String PLAYSTORE_APP_URL = "https://github.com/BGF09/Nova-messenger/releases";',
     )
-    replace_regex_once(build_vars, r'public static String SAFETYNET_KEY = "[^"]*";', 'public static String SAFETYNET_KEY = ""; ')
+    replace_regex_once(build_vars, r'public static String SAFETYNET_KEY = "[^"]*";', 'public static String SAFETYNET_KEY = "";')
     replace_once(build_vars, "public static boolean CHECK_UPDATES = true;", "public static boolean CHECK_UPDATES = false;")
     replace_once(build_vars, "public static boolean IS_BILLING_UNAVAILABLE = false;", "public static boolean IS_BILLING_UNAVAILABLE = true;")
     replace_once(build_vars, "public static boolean SUPPORTS_PASSKEYS = true;", "public static boolean SUPPORTS_PASSKEYS = false;")
@@ -105,9 +105,9 @@ def main() -> None:
     # Add NN settings as the first entry in the main Settings list.
     replace_once(
         settings_activity,
-        "        items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top,",
+        "        final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;",
         '        items.add(SettingCell.Factory.of(28, IconBackgroundColors.PURPLE.top, IconBackgroundColors.PURPLE.bottom, R.drawable.settings_account, "Настройки NN", "Плавность и локальные макеты"));\n'
-        "        items.add(SettingCell.Factory.of(1, IconBackgroundColors.BLUE.top,",
+        "        final boolean walletAbove = getConnectionsManager().getCurrentTime() - 1791538462 < 4 * 7 * 24 * 60 * 60;",
     )
     replace_once(
         settings_activity,

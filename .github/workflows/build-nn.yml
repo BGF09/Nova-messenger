@@ -2,6 +2,12 @@ name: Build NN Android
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/build-nn.yml"
+      - "nn/**"
 
 permissions:
   contents: read
@@ -57,10 +63,43 @@ jobs:
               raise SystemExit('Firebase config must contain Android package com.bgf09.nn.web')
           print('Firebase config package verified.')
           PY
+          cp telegram-source/TMessagesProj/google-services.json telegram-source/TMessagesProj_AppStandalone/google-services.json
 
       - name: Continue without Firebase configuration
         if: ${{ env.NN_GOOGLE_SERVICES_JSON_B64 == '' }}
-        run: echo "Firebase cloud features are not configured in this build."
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+
+          # Build-only Firebase stub. Cloud features are hidden in this offline build;
+          # this file only lets Google's Gradle plugin generate the required resources.
+          stub = {
+              "project_info": {
+                  "project_number": "000000000000",
+                  "project_id": "nn-offline-build",
+                  "storage_bucket": "nn-offline-build.appspot.com"
+              },
+              "client": [{
+                  "client_info": {
+                      "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                      "android_client_info": {"package_name": "com.bgf09.nn.web"}
+                  },
+                  "api_key": [{"current_key": "offline-build-placeholder"}],
+                  "services": {}
+              }],
+              "configuration_version": "1"
+          }
+          for relative in (
+              "TMessagesProj/google-services.json",
+              "TMessagesProj_AppStandalone/google-services.json"
+          ):
+              Path("telegram-source", relative).write_text(
+                  json.dumps(stub, indent=2), encoding="utf-8"
+              )
+          print("Offline Firebase placeholder installed for com.bgf09.nn.web.")
+          PY
 
       - name: Apply NN overlay
         shell: bash

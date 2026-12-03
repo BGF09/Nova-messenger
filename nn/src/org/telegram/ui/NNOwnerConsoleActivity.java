@@ -70,6 +70,12 @@ public class NNOwnerConsoleActivity extends BaseFragment {
         uidValue = text(context, "Firebase UID: создаём…", 0xFF586174, 12, Typeface.NORMAL);
         identityCard.addView(uidValue);
 
+        TextView telegramIdValue = text(context,
+                "Telegram user ID: " + getUserConfig().getClientUserId(),
+                0xFF586174, 12, Typeface.NORMAL);
+        telegramIdValue.setPadding(0, dp(6), 0, dp(2));
+        identityCard.addView(telegramIdValue);
+
         Button copyUid = new Button(context);
         copyUid.setText("Скопировать мой Firebase UID");
         copyUid.setOnClickListener(v -> copyUid(context));
@@ -114,9 +120,8 @@ public class NNOwnerConsoleActivity extends BaseFragment {
 
         Button publishOwnerNumber = new Button(context);
         publishOwnerNumber.setText("Опубликовать мой +888 666999");
-        publishOwnerNumber.setOnClickListener(v -> prompt(context,
-                "Твой числовой Telegram user ID",
-                telegramId -> publishNumber(context, telegramId, "+888 666999")));
+        publishOwnerNumber.setOnClickListener(v -> publishNumber(
+                context, String.valueOf(getUserConfig().getClientUserId()), "+888 666999"));
         adminTools.addView(publishOwnerNumber, matchHeight());
 
         Button assignNumber = new Button(context);

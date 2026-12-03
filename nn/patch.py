@@ -60,6 +60,9 @@ def main() -> None:
         if not re.fullmatch(r"[0-9a-fA-F]{32}", api_hash):
             raise RuntimeError("NN_API_HASH must be a 32-character hexadecimal API hash.")
     else:
+        print("Telegram login enabled; NN API credentials passed validation.")
+
+    if offline_demo:
         api_id = "0"
         api_hash = ""
         print("Building NN in local offline demo mode; Telegram login and chats are disabled.")

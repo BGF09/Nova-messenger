@@ -19,14 +19,6 @@ jobs:
       - name: Check out NN overlay
         uses: actions/checkout@v4
 
-      - name: Check Telegram API secrets
-        shell: bash
-        run: |
-          if [[ -z "$NN_API_ID" || -z "$NN_API_HASH" || -z "$NN_GOOGLE_SERVICES_JSON_B64" ]]; then
-            echo "::error::Add NN_API_ID, NN_API_HASH and NN_GOOGLE_SERVICES_JSON_B64 in Settings > Secrets and variables > Actions."
-            exit 1
-          fi
-
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -51,7 +43,8 @@ jobs:
           git clone --depth 1 --recurse-submodules --shallow-submodules \
             https://github.com/TelegramMessenger/Telegram-Android.git telegram-source
 
-      - name: Install NN Firebase configuration
+      - name: Install optional NN Firebase configuration
+        if: ${{ env.NN_GOOGLE_SERVICES_JSON_B64 != '' }}
         shell: bash
         run: |
           printf '%s' "$NN_GOOGLE_SERVICES_JSON_B64" | base64 --decode > telegram-source/TMessagesProj/google-services.json
@@ -64,6 +57,10 @@ jobs:
               raise SystemExit('Firebase config must contain Android package com.bgf09.nn.web')
           print('Firebase config package verified.')
           PY
+
+      - name: Continue without Firebase configuration
+        if: ${{ env.NN_GOOGLE_SERVICES_JSON_B64 == '' }}
+        run: echo "Firebase cloud features are not configured in this build."
 
       - name: Apply NN overlay
         shell: bash

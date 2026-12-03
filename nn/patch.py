@@ -69,6 +69,7 @@ def main() -> None:
         'public static String PLAYSTORE_APP_URL = "https://play.google.com/store/apps/details?id=org.telegram.messenger";',
         'public static String PLAYSTORE_APP_URL = "https://github.com/BGF09/Nova-messenger/releases";',
     )
+    replace_regex_once(build_vars, r'public static String SAFETYNET_KEY = "[^"]*";', 'public static String SAFETYNET_KEY = ""; ')
     replace_once(build_vars, "public static boolean CHECK_UPDATES = true;", "public static boolean CHECK_UPDATES = false;")
     replace_once(build_vars, "public static boolean IS_BILLING_UNAVAILABLE = false;", "public static boolean IS_BILLING_UNAVAILABLE = true;")
     replace_once(build_vars, "public static boolean SUPPORTS_PASSKEYS = true;", "public static boolean SUPPORTS_PASSKEYS = false;")

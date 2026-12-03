@@ -23,6 +23,7 @@ import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
 
 import com.google.firebase.functions.FirebaseFunctionsException;
+import com.google.firebase.firestore.DocumentSnapshot;
 
 public class NNOwnerConsoleActivity extends BaseFragment {
     private TextView roleValue;
@@ -113,6 +114,26 @@ public class NNOwnerConsoleActivity extends BaseFragment {
         removeAdmin.setText("Снять права администратора");
         removeAdmin.setOnClickListener(v -> prompt(context, "Firebase UID администратора", uid -> changeRole(context, uid, "user")));
         adminTools.addView(removeAdmin, matchHeight());
+
+        Button refreshAdmins = new Button(context);
+        refreshAdmins.setText("Показать список администраторов");
+        TextView adminsList = text(context, "Список администраторов ещё не загружен.", 0xFF586174, 12, Typeface.NORMAL);
+        adminsList.setPadding(dp(4), dp(6), dp(4), dp(8));
+        refreshAdmins.setOnClickListener(v -> NNCloudDirectory.getAdmins()
+                .addOnSuccessListener(snapshot -> {
+                    StringBuilder names = new StringBuilder("Администраторы NN:\\n");
+                    if (snapshot.isEmpty()) {
+                        names.append("Пока никого нет.");
+                    } else {
+                        for (DocumentSnapshot admin : snapshot.getDocuments()) {
+                            names.append("• ").append(admin.getId()).append('\\n');
+                        }
+                    }
+                    adminsList.setText(names.toString());
+                })
+                .addOnFailureListener(error -> adminsList.setText(messageFor(error))));
+        adminTools.addView(refreshAdmins, matchHeight());
+        adminTools.addView(adminsList);
 
         TextView numberTitle = text(context, "Визуальные номера NN", 0xFF172033, 17, Typeface.BOLD);
         numberTitle.setPadding(0, dp(16), 0, dp(5));

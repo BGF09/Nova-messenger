@@ -91,7 +91,7 @@ public class NNProfilePreviewActivity extends BaseFragment {
         initials.setBackground(initialsBackground);
         card.addView(initials, new LinearLayout.LayoutParams(dp(76), dp(76)));
 
-        TextView name = makeText(context, displayName, 22, Typeface.BOLD);
+        TextView name = makeText(context, displayName, 0xFF172033, 22, Typeface.BOLD);
         name.setGravity(Gravity.CENTER);
         name.setPadding(0, dp(18), 0, dp(5));
         card.addView(name);

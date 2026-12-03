@@ -1,0 +1,78 @@
+name: Build NN Android
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build NN debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      NN_API_ID: ${{ secrets.NN_API_ID }}
+      NN_API_HASH: ${{ secrets.NN_API_HASH }}
+    steps:
+      - name: Check out NN overlay
+        uses: actions/checkout@v4
+
+      - name: Check Telegram API secrets
+        shell: bash
+        run: |
+          if [[ -z "$NN_API_ID" || -z "$NN_API_HASH" ]]; then
+            echo "::error::Add NN_API_ID and NN_API_HASH in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android build packages
+        shell: bash
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager --install \
+            "platforms;android-36" \
+            "build-tools;36.0.0" \
+            "ndk;27.2.12479018" \
+            "cmake;3.22.1"
+
+      - name: Fetch official Telegram Android source
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules \
+            https://github.com/TelegramMessenger/Telegram-Android.git telegram-source
+
+      - name: Apply NN overlay
+        shell: bash
+        run: |
+          install -D nn/src/org/telegram/ui/NNVisualSettings.java \
+            telegram-source/TMessagesProj/src/main/java/org/telegram/ui/NNVisualSettings.java
+          install -D nn/src/org/telegram/ui/NNSettingsActivity.java \
+            telegram-source/TMessagesProj/src/main/java/org/telegram/ui/NNSettingsActivity.java
+          install -D nn/src/org/telegram/ui/NNProfilePreviewActivity.java \
+            telegram-source/TMessagesProj/src/main/java/org/telegram/ui/NNProfilePreviewActivity.java
+          install -D nn/res/drawable/nn_launcher.xml \
+            telegram-source/TMessagesProj/src/main/res/drawable/nn_launcher.xml
+          python3 nn/patch.py telegram-source
+
+      - name: Build NN debug APK
+        working-directory: telegram-source
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon :TMessagesProj_AppStandalone:assembleAfatDebug
+
+      - name: Upload NN debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NN-debug-apk
+          path: telegram-source/TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+          retention-days: 14

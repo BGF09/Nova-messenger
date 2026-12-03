@@ -69,6 +69,9 @@ def main() -> None:
         "APP_PACKAGE=com.bgf09.nn",
     )
 
+    # Keep Android 10 devices in the supported range even if upstream changes its default.
+    replace_regex_once(app_gradle, r"^\s*minSdk\s+\d+\s*$", "        minSdk 23")
+
     # Do not reuse the official app's API credentials or enable official-only capabilities.
     replace_regex_once(build_vars, r"public static int APP_ID = \d+;", f"public static int APP_ID = {int(api_id)};")
     replace_regex_once(build_vars, r'public static String APP_HASH = "[^"]*";', f'public static String APP_HASH = "{api_hash}";')

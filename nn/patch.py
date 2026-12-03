@@ -42,8 +42,9 @@ def main() -> None:
     profile_activity = root / "TMessagesProj/src/main/java/org/telegram/ui/ProfileActivity.java"
     standalone_manifest = root / "TMessagesProj/config/release/AndroidManifest_standalone.xml"
     app_gradle = root / "TMessagesProj_AppStandalone/build.gradle"
+    module_gradle = root / "TMessagesProj/build.gradle"
 
-    for required in (gradle_properties, build_vars, settings_activity, profile_activity, standalone_manifest, app_gradle):
+    for required in (gradle_properties, build_vars, settings_activity, profile_activity, standalone_manifest, app_gradle, module_gradle):
         if not required.is_file():
             raise RuntimeError(f"Expected upstream source file is missing: {required}")
 
@@ -74,6 +75,17 @@ def main() -> None:
     replace_once(build_vars, "public static boolean IS_BILLING_UNAVAILABLE = false;", "public static boolean IS_BILLING_UNAVAILABLE = true;")
     replace_once(build_vars, "public static boolean SUPPORTS_PASSKEYS = true;", "public static boolean SUPPORTS_PASSKEYS = false;")
     replace_once(build_vars, "public static boolean SUPPORTS_FPNV = true;", "public static boolean SUPPORTS_FPNV = false;")
+
+    # Firebase is already configured through the upstream BoM; add only the
+    # NN cloud services needed for roles and public visual profile labels.
+    replace_once(
+        module_gradle,
+        "    implementation 'com.google.firebase:firebase-messaging'\n",
+        "    implementation 'com.google.firebase:firebase-messaging'\n"
+        "    implementation 'com.google.firebase:firebase-auth'\n"
+        "    implementation 'com.google.firebase:firebase-firestore'\n"
+        "    implementation 'com.google.firebase:firebase-functions'\n",
+    )
 
     # Brand the unofficial standalone app as NN in every bundled translation.
     resource_files = sorted((root / "TMessagesProj/src/main/res").glob("values*/strings.xml"))
@@ -134,10 +146,38 @@ def main() -> None:
                     AndroidUtilities.navigationBarHeight + dp(20)));
         }
 """
+    profile_number = """        if (userId != 0) {
+            TextView nnVirtualNumberView = new TextView(context);
+            nnVirtualNumberView.setTextColor(Color.WHITE);
+            nnVirtualNumberView.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+            nnVirtualNumberView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+            nnVirtualNumberView.setGravity(Gravity.CENTER);
+            nnVirtualNumberView.setPadding(dp(12), 0, dp(12), 0);
+            GradientDrawable nnNumberBackground = new GradientDrawable();
+            nnNumberBackground.setColor(0xFF202C43);
+            nnNumberBackground.setCornerRadius(dp(18));
+            nnVirtualNumberView.setBackground(nnNumberBackground);
+            nnVirtualNumberView.setVisibility(View.GONE);
+            frameLayout.addView(nnVirtualNumberView, LayoutHelper.createFrame(
+                    LayoutHelper.WRAP_CONTENT, 34, Gravity.BOTTOM | Gravity.LEFT, 16, 0, 0,
+                    AndroidUtilities.navigationBarHeight + dp(74)));
+            NNCloudDirectory.getPublicProfile(context, userId).addOnSuccessListener(snapshot -> {
+                if (snapshot != null && snapshot.exists() && nnVirtualNumberView.getParent() != null) {
+                    String number = snapshot.getString("virtualNumber");
+                    String label = snapshot.getString("label");
+                    if (number != null && !number.isEmpty()) {
+                        nnVirtualNumberView.setText((label == null ? "NN ID" : label) + " · " + number);
+                        nnVirtualNumberView.setVisibility(View.VISIBLE);
+                    }
+                }
+            });
+        }
+"""
     replace_once(
         profile_activity,
         "        frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));\n",
         "        frameLayout.addView(listView, LayoutHelper.createFrame(LayoutHelper.MATCH_PARENT, LayoutHelper.MATCH_PARENT, Gravity.TOP | Gravity.LEFT));\n"
+        + profile_number
         + profile_button,
     )
 

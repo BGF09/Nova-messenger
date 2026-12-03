@@ -24,6 +24,12 @@ Firebase is optional. If you add `NN_GOOGLE_SERVICES_JSON_B64` for Android packa
 
 Open **Actions → Build NN Android → Run workflow**. The resulting debug APK, if compilation succeeds, is uploaded as the `NN-debug-apk` artifact. It is a test build, not a Play Store release.
 
+## Windows PC build
+
+The repository also has a separate **Build NN Desktop for Windows** workflow. It fetches the public Telegram Desktop source, applies a small NN branding layer (the output is `NN.exe`, and the local application identity is separated from Telegram Desktop), and builds a Windows x64 test package. The `NN_API_ID` and `NN_API_HASH` repository secrets are required and are shared with the Android build. After a successful run, download the `NN-PC-Windows-x64` artifact from GitHub Actions; keep the entire artifact folder together because the executable may need its runtime files. This is an unofficial test build and has not been tested on every Windows computer.
+
+Telegram Desktop's current upstream Windows build instructions require its own dependency-preparation process and a Visual Studio C++ toolchain; this is a separate native desktop build, not an Android APK wrapped for PC. See the [official Windows build instructions](https://github.com/telegramdesktop/tdesktop/blob/dev/docs/building-win.md) and [API credentials guide](https://github.com/telegramdesktop/tdesktop/blob/dev/docs/api_credentials.md).
+
 The upstream project currently documents Android Studio 2025.1.4, Android SDK 36, NDK 27.2.12479018 and CMake 3.22.1. Its source is licensed under GNU GPL v2 or later; keep the corresponding upstream license and notices when redistributing a modified build. See the upstream README for the full requirements and its instructions for unofficial clients.
 
 ## NN Owner Console and shared visual IDs

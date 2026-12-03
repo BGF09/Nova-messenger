@@ -24,12 +24,13 @@ public final class NNVisualSettings {
         return preferences(context).getBoolean(KEY_SMOOTH, true);
     }
 
-    public static int getProfileAnimationDuration(Context context) {
-        if (!smoothAnimationsEnabled(context)) {
-            return 0;
-        }
+    public static int getSavedProfileAnimationDuration(Context context) {
         int duration = preferences(context).getInt(KEY_DURATION, 320);
         return Math.max(100, Math.min(600, duration));
+    }
+
+    public static int getProfileAnimationDuration(Context context) {
+        return smoothAnimationsEnabled(context) ? getSavedProfileAnimationDuration(context) : 0;
     }
 
     public static void setSmoothAnimationsEnabled(Context context, boolean enabled) {

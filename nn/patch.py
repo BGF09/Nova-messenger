@@ -112,7 +112,7 @@ def main() -> None:
     replace_once(
         build_vars,
         "public static boolean SUPPORTS_FPNV = true;",
-        "public static boolean SUPPORTS_FPNV = false;\\n"
+        "public static boolean SUPPORTS_FPNV = false;\n"
         + "    public static boolean NN_CLOUD_ENABLED = " + ("true" if firebase_configured else "false") + ";",
     )
 

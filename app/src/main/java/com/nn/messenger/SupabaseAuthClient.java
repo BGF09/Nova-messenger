@@ -147,6 +147,44 @@ public final class SupabaseAuthClient {
                 });
     }
 
+    private static String validateConfig(String projectUrl, String publicKey) {
+        if (projectUrl == null || projectUrl.trim().isEmpty()) {
+            return "Укажи Project URL из Supabase.";
+        }
+        try {
+            URL parsed = new URL(projectUrl.trim());
+            if (!"https".equalsIgnoreCase(parsed.getProtocol()) || parsed.getHost().isEmpty()
+                    || (parsed.getPath() != null && !parsed.getPath().isEmpty()
+                    && !"/".equals(parsed.getPath())) || parsed.getQuery() != null
+                    || parsed.getRef() != null) {
+                return "Project URL должен быть HTTPS-адресом проекта Supabase без дополнительных путей.";
+            }
+        } catch (Exception error) {
+            return "Project URL выглядит неверно. Пример: https://xxxxx.supabase.co";
+        }
+        if (publicKey == null || publicKey.trim().length() < 24) {
+            return "Вставь публичный anon / publishable key из настроек API проекта.";
+        }
+        String candidate = publicKey.trim();
+        if (candidate.startsWith("sb_secret_")) {
+            return "Это secret key. Используй только публичный sb_publishable_ ключ или anon key.";
+        }
+        String[] jwtParts = candidate.split("\\.");
+        if (jwtParts.length == 3) {
+            try {
+                byte[] decoded = Base64.decode(jwtParts[1],
+                        Base64.URL_SAFE | Base64.NO_WRAP | Base64.NO_PADDING);
+                JSONObject claims = new JSONObject(new String(decoded, StandardCharsets.UTF_8));
+                if ("service_role".equals(claims.optString("role"))) {
+                    return "Это service_role key. Он не должен попадать в мобильное приложение. Возьми публичный anon key.";
+                }
+            } catch (Exception ignored) {
+                // Supabase will return the precise reason when the connection is tested.
+            }
+        }
+        return null;
+    }
+
     public static void checkConnection(Callback callback) {
         if (!isConfigured()) {
             postError(callback, "Сначала укажи Project URL и публичный ключ Supabase.");

@@ -65,6 +65,39 @@ jobs:
           path.write_text(source)
           PY
 
+      - name: Guard delayed optional startup tasks
+        working-directory: telegram-upstream
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java")
+          source = path.read_text()
+          old = """        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
+                      org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
+                      org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
+                  }), 3000);"""
+          new = """        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
+                      try {
+                          org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
+                      } catch (Throwable error) {
+                          if (error instanceof VirtualMachineError) throw (VirtualMachineError) error;
+                          if (error instanceof ThreadDeath) throw (ThreadDeath) error;
+                          FileLog.e(error);
+                      }
+                      try {
+                          org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
+                      } catch (Throwable error) {
+                          if (error instanceof VirtualMachineError) throw (VirtualMachineError) error;
+                          if (error instanceof ThreadDeath) throw (ThreadDeath) error;
+                          FileLog.e(error);
+                      }
+                  }), 3000);"""
+          if old not in source:
+              raise SystemExit("Expected delayed startup block was not found; refusing to patch a different upstream source.")
+          path.write_text(source.replace(old, new, 1))
+          print("Guarded optional delayed startup tasks.")
+          PY
+
       - name: Install NN Firebase configuration
         shell: bash
         run: |
@@ -117,3 +150,26 @@ jobs:
           path: telegram-upstream/TMessagesProj_AppStandalone/build/outputs/apk/afat/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Runtime smoke test on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          script: |
+            set -euo pipefail
+            apk="$(find telegram-upstream/TMessagesProj_AppStandalone/build/outputs/apk/afat/debug -name '*.apk' -type f -print -quit)"
+            test -n "$apk"
+            adb install -r "$apk"
+            adb shell am force-stop com.bgf09.nn.web
+            adb shell monkey -p com.bgf09.nn.web 1
+            sleep 20
+            if ! adb shell pidof com.bgf09.nn.web >/dev/null; then
+              adb logcat -d -v threadtime > /tmp/nn-startup-logcat.txt
+              echo "NN process exited during the 20-second startup test."
+              grep -n -A35 -B12 -E 'FATAL EXCEPTION|AndroidRuntime|Fatal signal|Process: com.bgf09.nn.web' /tmp/nn-startup-logcat.txt || true
+              exit 1
+            fi
+            echo "NN process remained alive for 20 seconds."

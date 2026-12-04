@@ -7,7 +7,7 @@ create sequence if not exists public.nn_user_id_seq start with 2;
 
 create table if not exists public.nn_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  nn_id text not null unique check (nn_id ~ '^\+888 888 [0-9]{6,}$'),
+  nn_id text not null unique check (nn_id ~ '^\+888 888 [0-9]{3} [0-9]{3}$'),
   username text not null unique check (username ~ '^[a-z0-9_]{3,24}$'),
   display_name text not null default 'Пользователь NN' check (char_length(display_name) between 2 and 48),
   avatar_url text,
@@ -121,7 +121,8 @@ language sql
 security definer
 set search_path = public, pg_temp
 as $$
-  select '+888 888 ' || lpad(nextval('public.nn_user_id_seq')::text, 6, '0');
+  select '+888 888 ' || substr(v.number_text, 1, 3) || ' ' || substr(v.number_text, 4, 3)
+  from (select lpad(nextval('public.nn_user_id_seq')::text, 6, '0') as number_text) v;
 $$;
 
 create or replace function public.nn_handle_new_user()

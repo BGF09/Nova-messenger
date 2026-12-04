@@ -3,7 +3,12 @@ on:
   workflow_dispatch:
   push:
     branches: [nn-standalone-client]
-    paths: ['app/**','*.gradle','settings.gradle','gradle.properties','.github/workflows/build-nn-standalone.yml']
+    paths:
+      - 'app/**'
+      - '*.gradle'
+      - 'settings.gradle'
+      - 'gradle.properties'
+      - '.github/workflows/build-nn-standalone.yml'
 permissions:
   contents: read
 jobs:
@@ -16,14 +21,19 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: android-actions/setup-android@v4
-      - name: Install Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Install Android SDK, NDK and CMake
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
       - name: Install Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
       - name: Build standalone APK
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon clean assembleDebug
+      - name: Verify native libraries are packaged
+        run: |
+          APK=$(find app/build/outputs/apk/debug -name '*.apk' -print -quit)
+          test -n "$APK"
+          unzip -l "$APK" | grep -E 'lib/(arm64-v8a|armeabi-v7a|x86_64)/libnncore.so'
       - uses: actions/upload-artifact@v4
         with:
           name: NN-standalone-debug-apk

@@ -1016,7 +1016,7 @@ public final class MainActivity extends Activity {
                         @Override public void onError(String message) {
                             new AlertDialog.Builder(MainActivity.this)
                                     .setTitle("Не удалось подключить API")
-                                    .setMessage(message + "\\n\\nПроверь Project URL, публичный ключ и применение SQL-миграции NN.")
+                                    .setMessage(message + " Проверь Project URL, публичный ключ и применение SQL-миграции NN.")
                                     .setPositiveButton("Исправить", (dialog, which) -> showApiConnection())
                                     .show();
                         }

@@ -22,13 +22,13 @@ jobs:
         with:
           submodules: recursive
 
-      - name: Validate Telegram API credentials
+      - name: Validate existing NN Telegram API credentials
         env:
-          TELEGRAM_API_ID: ${{ vars.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_API_ID: ${{ secrets.NN_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.NN_API_HASH }}
         run: |
           if ! [[ "$TELEGRAM_API_ID" =~ ^[0-9]+$ ]] || [[ -z "$TELEGRAM_API_HASH" ]]; then
-            echo "::error::Set repository variable TELEGRAM_API_ID and secret TELEGRAM_API_HASH before building."
+            echo "::error::Existing NN_API_ID / NN_API_HASH Actions secrets were not available to this workflow."
             exit 1
           fi
 
@@ -45,8 +45,8 @@ jobs:
       - name: Configure NN application identity and Telegram API
         working-directory: telegram-upstream
         env:
-          TELEGRAM_API_ID: ${{ vars.TELEGRAM_API_ID }}
-          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+          TELEGRAM_API_ID: ${{ secrets.NN_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.NN_API_HASH }}
         run: |
           sed -i 's/^APP_PACKAGE=.*/APP_PACKAGE=com.nn.messenger/' gradle.properties
           python3 - <<'PY'

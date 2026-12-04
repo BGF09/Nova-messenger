@@ -963,7 +963,6 @@ public final class MainActivity extends Activity {
         composer.addView(send, sendParams);
         content.addView(composer);
         send.setOnClickListener(v -> {
-            final String sendingChatId = activeCloudChatId;
             String value = message.getText().toString().trim();
             if (value.isEmpty()) return;
             localMessages.get(currentChat).add(value);
@@ -1019,6 +1018,7 @@ public final class MainActivity extends Activity {
         composer.addView(send, sendParams);
         content.addView(composer);
         send.setOnClickListener(v -> {
+            final String sendingChatId = activeCloudChatId;
             String value = message.getText().toString().trim();
             if (value.isEmpty()) return;
             send.setEnabled(false);

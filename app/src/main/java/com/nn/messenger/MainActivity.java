@@ -7,6 +7,8 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.Editable;
 import android.text.InputType;
 import android.text.TextWatcher;
@@ -67,6 +69,14 @@ public final class MainActivity extends Activity {
     private String pendingDisplayName = "";
     private String pendingUsername = "";
     private final Map<String, ArrayList<String>> localMessages = new HashMap<>();
+    private final ArrayList<JSONObject> cloudChats = new ArrayList<>();
+    private final Handler chatHandler = new Handler(Looper.getMainLooper());
+    private Runnable chatPollTask;
+    private LinearLayout activeCloudMessages;
+    private String activeCloudChatId = "";
+    private String activeCloudUserId = "";
+    private String cloudChatError = "";
+    private boolean cloudChatsLoaded = false;
     private final ArrayList<String> chatNames = new ArrayList<>(Arrays.asList("Избранное", "Команда NN", "Идеи и заметки"));
     private final String[] chatAvatars = {"⭐", "🪐", "💬", "🦊", "🌿", "🎨"};
     private final String[] contactNames = {"Алекс", "Мира", "Сэм", "Лина", "Рэй", "Тим"};
@@ -85,6 +95,16 @@ public final class MainActivity extends Activity {
         else showHome();
     }
 
+    @Override protected void onStart() {
+        super.onStart();
+        if ("chat".equals(currentTab) && !activeCloudChatId.isEmpty()) startCloudChatPolling();
+    }
+
+    @Override protected void onStop() {
+        stopCloudChatPolling();
+        super.onStop();
+    }
+
     @Override public void onBackPressed() {
         if ("chat".equals(currentTab)) showChats();
         else if ("gift_detail".equals(currentTab) || "inventory".equals(currentTab)) showGifts();
@@ -95,6 +115,12 @@ public final class MainActivity extends Activity {
     }
 
     private LinearLayout screen(String title, String subtitle, boolean navigation) {
+        stopCloudChatPolling();
+        if (!"chat".equals(currentTab)) {
+            activeCloudChatId = "";
+            activeCloudUserId = "";
+            activeCloudMessages = null;
+        }
         root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(BG);
@@ -205,7 +231,9 @@ public final class MainActivity extends Activity {
             else { displayName = name; showHome(); }
         }, CYAN);
         actionCard(content, "⌁", "Подключить сервер", "Подключить сервер NN и проверить регистрацию", this::showApiConnection, PURPLE);
-        TextView note = text("Демо-версия: профиль и тестовые данные хранятся только на устройстве. Серверная регистрация ещё не подключена.", MUTED, 11, false);
+        TextView note = text(SupabaseAuthClient.isConfigured()
+                ? "Сервер NN настроен. Для регистрации необходимы включённые Phone Auth и SMS-провайдер."
+                : "Для облачной регистрации сначала подключи сервер NN.", MUTED, 11, false);
         note.setGravity(Gravity.CENTER);
         note.setPadding(dp(8), dp(16), dp(8), dp(8));
         content.addView(note);
@@ -453,6 +481,7 @@ public final class MainActivity extends Activity {
                         session.put("access_token", accessToken);
                         session.put("refresh_token", refreshToken);
                         session.put("user_id", userId);
+                        session.put("expires_at", (System.currentTimeMillis() / 1000L) + Math.max(60L, response.optLong("expires_in", 3600L)));
                         SecureSessionStore.save(MainActivity.this, session);
                     } catch (Exception error) {
                         toast("Не удалось безопасно сохранить вход на устройстве.");
@@ -545,7 +574,8 @@ public final class MainActivity extends Activity {
         profile.setOnClickListener(v -> showProfile());
         content.addView(profile);
         spacer(content, 12);
-        TextView demo = text("РЕЖИМ ПРОТОТИПА  ·  ДАННЫЕ ЛОКАЛЬНЫЕ", MUTED, 9, true);
+        boolean cloudAccount = isCloudAccount();
+        TextView demo = text(cloudAccount ? "АККАУНТ ПОДКЛЮЧЁН К СЕРВЕРУ NN" : "РЕЖИМ ДЕМО  ·  ДАННЫЕ ЛОКАЛЬНЫЕ", MUTED, 9, true);
         demo.setGravity(Gravity.CENTER);
         demo.setPadding(0, dp(5), 0, dp(10));
         content.addView(demo);
@@ -553,8 +583,10 @@ public final class MainActivity extends Activity {
 
     private void showChats() {
         currentTab = "chats";
-        screen("Сообщения", "Твои диалоги, группы и сохранённые заметки.", true);
-        actionCard(content, "＋", "Новый чат или группа", "Создать локальный диалог для демонстрации", this::showNewChatDialog, PURPLE);
+        screen("Сообщения", "Твои диалоги и группы NN.", true);
+        actionCard(content, "＋", "Новый диалог", isCloudAccount()
+                ? "Найти собеседника по username или NN ID"
+                : "Создать локальный диалог для демонстрации", this::showNewChatDialog, PURPLE);
         spacer(content, 10);
         EditText search = field("⌕   Поиск по чатам", InputType.TYPE_CLASS_TEXT);
         content.addView(search);
@@ -562,15 +594,117 @@ public final class MainActivity extends Activity {
         section("ВСЕ ДИАЛОГИ");
         LinearLayout results = column();
         content.addView(results);
-        renderChats(results, "");
-        search.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
-            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { renderChats(results, s.toString()); }
-            @Override public void afterTextChanged(Editable e) {}
+        if (isCloudAccount()) {
+            cloudChats.clear();
+            cloudChatsLoaded = false;
+            cloudChatError = "";
+            renderCloudChats(results, "");
+            loadCloudChats(results);
+            search.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
+                    renderCloudChats(results, s.toString());
+                }
+                @Override public void afterTextChanged(Editable e) {}
+            });
+            TextView hint = text("Облачные диалоги загружаются с сервера NN. Новые сообщения обновляются автоматически.", MUTED, 11, false);
+            hint.setPadding(0, dp(8), 0, 0);
+            content.addView(hint);
+        } else {
+            renderChats(results, "");
+            search.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) { renderChats(results, s.toString()); }
+                @Override public void afterTextChanged(Editable e) {}
+            });
+            TextView hint = text("Это локальный демо-режим. Войди через подтверждённый аккаунт NN, чтобы использовать облачные чаты.", MUTED, 11, false);
+            hint.setPadding(0, dp(8), 0, 0);
+            content.addView(hint);
+        }
+    }
+
+    private boolean isCloudAccount() {
+        return SupabaseAuthClient.isConfigured()
+                && prefs.getBoolean("server_account", false)
+                && SupabaseAuthClient.hasSavedSession(this);
+    }
+
+    private void loadCloudChats(LinearLayout target) {
+        SupabaseAuthClient.getValidSession(this, new SupabaseAuthClient.SessionCallback() {
+            @Override public void onSuccess(String accessToken, String userId) {
+                if (!"chats".equals(currentTab)) return;
+                SupabaseAuthClient.getMyChats(accessToken, userId, new SupabaseAuthClient.Callback() {
+                    @Override public void onSuccess(JSONObject response) {
+                        if (!"chats".equals(currentTab)) return;
+                        cloudChats.clear();
+                        JSONArray rows = response.optJSONArray("rows");
+                        if (rows != null) {
+                            for (int i = 0; i < rows.length(); i++) {
+                                JSONObject row = rows.optJSONObject(i);
+                                JSONObject chat = row == null ? null : row.optJSONObject("nn_chats");
+                                if (chat != null && !chat.optString("id", "").isEmpty()) {
+                                    cloudChats.add(chat);
+                                }
+                            }
+                        }
+                        cloudChatError = "";
+                        cloudChatsLoaded = true;
+                        renderCloudChats(target, "");
+                    }
+                    @Override public void onError(String message) {
+                        if (!"chats".equals(currentTab)) return;
+                        cloudChatError = message;
+                        cloudChatsLoaded = true;
+                        renderCloudChats(target, "");
+                    }
+                });
+            }
+            @Override public void onError(String message) {
+                if (!"chats".equals(currentTab)) return;
+                cloudChatError = message;
+                cloudChatsLoaded = true;
+                renderCloudChats(target, "");
+            }
         });
-        spacer(content, 10);
-        TextView hint = text("Это локальные демонстрационные диалоги. Доставка сообщений на другие устройства появится после подключения сервера NN.", MUTED, 11, false);
-        content.addView(hint);
+    }
+
+    private void renderCloudChats(LinearLayout target, String query) {
+        target.removeAllViews();
+        String q = query == null ? "" : query.toLowerCase(Locale.ROOT).trim();
+        boolean any = false;
+        for (JSONObject chat : cloudChats) {
+            String title = chat.optString("title", "Диалог NN");
+            if (!title.toLowerCase(Locale.ROOT).contains(q)) continue;
+            any = true;
+            String id = chat.optString("id", "");
+            LinearLayout item = row();
+            item.setGravity(Gravity.CENTER_VERTICAL);
+            item.setPadding(dp(12), dp(11), dp(12), dp(11));
+            item.setBackground(round(PANEL, 17));
+            TextView avatar = text("NN", TEXT, 16, true);
+            avatar.setGravity(Gravity.CENTER);
+            avatar.setBackground(round(PANEL_ALT, 17));
+            item.addView(avatar, new LinearLayout.LayoutParams(dp(52), dp(52)));
+            LinearLayout info = column();
+            info.setPadding(dp(12), 0, 0, 0);
+            info.addView(text(title, TEXT, 15, true));
+            info.addView(text("Облачный диалог · " + chat.optString("chat_type", "direct"), MUTED, 11, false));
+            item.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+            item.addView(text("Онлайн", CYAN, 9, true));
+            item.setOnClickListener(v -> showCloudChat(id, title));
+            LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+            params.bottomMargin = dp(8);
+            target.addView(item, params);
+        }
+        if (!any) {
+            String label = !cloudChatError.isEmpty() ? "Не удалось загрузить чаты: " + cloudChatError
+                    : !cloudChatsLoaded ? "Загружаем чаты с сервера NN..."
+                    : q.isEmpty() ? "Пока нет диалогов. Нажми «Новый диалог», чтобы найти собеседника."
+                    : "Ничего не найдено. Попробуй другое имя.";
+            TextView empty = text(label, MUTED, 12, false);
+            empty.setPadding(dp(8), dp(24), dp(8), dp(24));
+            target.addView(empty);
+        }
     }
 
     private void renderChats(LinearLayout target, String query) {
@@ -613,8 +747,12 @@ public final class MainActivity extends Activity {
     }
 
     private void showNewChatDialog() {
+        if (isCloudAccount()) {
+            showCloudNewChatDialog();
+            return;
+        }
         EditText input = field("Название чата или группы", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        new AlertDialog.Builder(this).setTitle("Новый диалог").setView(input)
+        new AlertDialog.Builder(this).setTitle("Новый локальный диалог").setView(input)
                 .setNegativeButton("Отмена", null)
                 .setPositiveButton("Создать", (dialog, which) -> {
                     String name = input.getText().toString().trim();
@@ -625,8 +763,68 @@ public final class MainActivity extends Activity {
                 }).show();
     }
 
+    private void showCloudNewChatDialog() {
+        EditText input = field("username или +888 888 000 002", InputType.TYPE_CLASS_TEXT);
+        new AlertDialog.Builder(this).setTitle("Новый облачный диалог")
+                .setMessage("Введи точный username собеседника или его виртуальный NN ID.")
+                .setView(input)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Найти", (dialog, which) -> {
+                    String lookup = input.getText().toString().trim();
+                    if (lookup.isEmpty()) { toast("Введи username или NN ID"); return; }
+                    toast("Ищем пользователя NN...");
+                    SupabaseAuthClient.getValidSession(this, new SupabaseAuthClient.SessionCallback() {
+                        @Override public void onSuccess(String accessToken, String userId) {
+                            SupabaseAuthClient.findProfile(accessToken, lookup, new SupabaseAuthClient.Callback() {
+                                @Override public void onSuccess(JSONObject response) {
+                                    JSONArray rows = response.optJSONArray("rows");
+                                    JSONObject profile = rows == null ? null : rows.optJSONObject(0);
+                                    if (profile == null) {
+                                        toast("Пользователь не найден.");
+                                        return;
+                                    }
+                                    String recipientId = profile.optString("id", "");
+                                    if (recipientId.equals(userId)) {
+                                        toast("Это твой собственный аккаунт.");
+                                        return;
+                                    }
+                                    String title = profile.optString("display_name",
+                                            profile.optString("username", "Диалог NN"));
+                                    SupabaseAuthClient.createDirectChat(accessToken, title, recipientId,
+                                            new SupabaseAuthClient.Callback() {
+                                        @Override public void onSuccess(JSONObject created) {
+                                            String chatId = created.optString("value", "");
+                                            if (chatId.isEmpty()) {
+                                                toast("Сервер создал диалог, но не вернул его ID. Обнови список чатов.");
+                                                showChats();
+                                                return;
+                                            }
+                                            showCloudChat(chatId, title);
+                                        }
+                                        @Override public void onError(String message) {
+                                            new AlertDialog.Builder(MainActivity.this)
+                                                    .setTitle("Не удалось создать диалог")
+                                                    .setMessage(message).setPositiveButton("OK", null).show();
+                                        }
+                                    });
+                                }
+                                @Override public void onError(String message) {
+                                    new AlertDialog.Builder(MainActivity.this).setTitle("Ошибка поиска")
+                                            .setMessage(message).setPositiveButton("OK", null).show();
+                                }
+                            });
+                        }
+                        @Override public void onError(String message) { toast(message); }
+                    });
+                }).show();
+    }
+
     private void showChat() {
         currentTab = "chat";
+        activeCloudChatId = "";
+        activeCloudUserId = "";
+        activeCloudMessages = null;
+        stopCloudChatPolling();
         screen(currentChat, "Локальный диалог · NN demo", true);
         LinearLayout intro = panel();
         intro.setGravity(Gravity.CENTER);
@@ -672,6 +870,143 @@ public final class MainActivity extends Activity {
         spacer(content, 8);
         textAction(content, "＋  Вложения  ·  фото, видео и файлы появятся после подключения хранилища", MUTED,
                 () -> toast("Загрузка файлов появится на следующем этапе с сервером NN."));
+    }
+
+    private void showCloudChat(String chatId, String title) {
+        if (chatId == null || !chatId.matches("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")) {
+            toast("Сервер вернул неверный ID чата.");
+            return;
+        }
+        currentTab = "chat";
+        currentChat = title;
+        activeCloudChatId = "";
+        activeCloudUserId = "";
+        activeCloudMessages = null;
+        stopCloudChatPolling();
+        screen(title, "Облачный диалог NN · сообщения хранятся на сервере", true);
+
+        LinearLayout intro = panel();
+        intro.setGravity(Gravity.CENTER);
+        TextView introTitle = text(title, TEXT, 17, true);
+        introTitle.setGravity(Gravity.CENTER);
+        intro.addView(introTitle);
+        TextView introSub = text("Облачный диалог. Новые сообщения проверяются автоматически.", MUTED, 11, false);
+        introSub.setGravity(Gravity.CENTER);
+        introSub.setPadding(0, dp(6), 0, 0);
+        intro.addView(introSub);
+        content.addView(intro);
+        spacer(content, 12);
+
+        LinearLayout messages = column();
+        content.addView(messages);
+        activeCloudChatId = chatId;
+        activeCloudMessages = messages;
+        loadCloudMessages(true);
+
+        spacer(content, 12);
+        LinearLayout composer = row();
+        composer.setGravity(Gravity.CENTER_VERTICAL);
+        EditText message = field("Написать сообщение…", InputType.TYPE_CLASS_TEXT
+                | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        composer.addView(message, new LinearLayout.LayoutParams(0, dp(52), 1));
+        TextView send = text("➤", Color.WHITE, 19, true);
+        send.setGravity(Gravity.CENTER);
+        send.setBackground(gradient(PURPLE, 0xFF5C91F2, 16));
+        LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(dp(52), dp(52));
+        sendParams.leftMargin = dp(8);
+        composer.addView(send, sendParams);
+        content.addView(composer);
+        send.setOnClickListener(v -> {
+            String value = message.getText().toString().trim();
+            if (value.isEmpty()) return;
+            send.setEnabled(false);
+            SupabaseAuthClient.getValidSession(this, new SupabaseAuthClient.SessionCallback() {
+                @Override public void onSuccess(String accessToken, String userId) {
+                    SupabaseAuthClient.sendMessage(accessToken, activeCloudChatId, userId, value,
+                            new SupabaseAuthClient.Callback() {
+                        @Override public void onSuccess(JSONObject response) {
+                            message.setText("");
+                            send.setEnabled(true);
+                            loadCloudMessages(false);
+                        }
+                        @Override public void onError(String error) {
+                            send.setEnabled(true);
+                            new AlertDialog.Builder(MainActivity.this).setTitle("Сообщение не отправлено")
+                                    .setMessage(error).setPositiveButton("OK", null).show();
+                        }
+                    });
+                }
+                @Override public void onError(String error) {
+                    send.setEnabled(true);
+                    toast(error);
+                }
+            });
+        });
+        textAction(content, "Обновить сообщения", MUTED, () -> loadCloudMessages(true));
+        startCloudChatPolling();
+    }
+
+    private void loadCloudMessages(boolean showError) {
+        final String chatId = activeCloudChatId;
+        final LinearLayout target = activeCloudMessages;
+        if (chatId.isEmpty() || target == null || !"chat".equals(currentTab)) return;
+        SupabaseAuthClient.getValidSession(this, new SupabaseAuthClient.SessionCallback() {
+            @Override public void onSuccess(String accessToken, String userId) {
+                activeCloudUserId = userId;
+                SupabaseAuthClient.getMessages(accessToken, chatId, new SupabaseAuthClient.Callback() {
+                    @Override public void onSuccess(JSONObject response) {
+                        if (!chatId.equals(activeCloudChatId) || target != activeCloudMessages) return;
+                        target.removeAllViews();
+                        JSONArray rows = response.optJSONArray("rows");
+                        if (rows != null) {
+                            for (int i = 0; i < rows.length(); i++) {
+                                JSONObject item = rows.optJSONObject(i);
+                                if (item == null) continue;
+                                boolean outgoing = userId.equals(item.optString("sender_id", ""));
+                                addBubble(target, item.optString("body", ""), !outgoing);
+                            }
+                        }
+                        if (target.getChildCount() == 0) {
+                            TextView empty = text("Пока нет сообщений. Напиши первым.", MUTED, 12, false);
+                            empty.setGravity(Gravity.CENTER);
+                            empty.setPadding(dp(8), dp(18), dp(8), dp(18));
+                            target.addView(empty);
+                        }
+                    }
+                    @Override public void onError(String message) {
+                        if (showError && chatId.equals(activeCloudChatId)) {
+                            TextView error = text("Не удалось загрузить сообщения: " + message, GOLD, 11, false);
+                            target.addView(error);
+                        }
+                    }
+                });
+            }
+            @Override public void onError(String message) {
+                if (showError && chatId.equals(activeCloudChatId)) {
+                    target.addView(text(message, GOLD, 11, false));
+                }
+            }
+        });
+    }
+
+    private void startCloudChatPolling() {
+        stopCloudChatPolling();
+        if (activeCloudChatId.isEmpty() || activeCloudMessages == null || !"chat".equals(currentTab)) return;
+        chatPollTask = new Runnable() {
+            @Override public void run() {
+                if (!"chat".equals(currentTab) || activeCloudChatId.isEmpty()) return;
+                loadCloudMessages(false);
+                chatHandler.postDelayed(this, 5000L);
+            }
+        };
+        chatHandler.postDelayed(chatPollTask, 5000L);
+    }
+
+    private void stopCloudChatPolling() {
+        if (chatPollTask != null) {
+            chatHandler.removeCallbacks(chatPollTask);
+            chatPollTask = null;
+        }
     }
 
     private void addBubble(LinearLayout parent, String value, boolean incoming) {

@@ -71,9 +71,9 @@ SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 SUPABASE_ANON_KEY=YOUR_PUBLIC_ANON_OR_PUBLISHABLE_KEY
 ```
 
-Для GitHub Actions те же значения добавляются в repository Actions secrets/variables, затем передаются Gradle как `ORG_GRADLE_PROJECT_SUPABASE_URL` и `ORG_GRADLE_PROJECT_SUPABASE_ANON_KEY`. Ключ `anon` / publishable рассчитан на использование в клиенте при включённом RLS; `service_role` — нет.
+Для GitHub Actions открой Settings → Secrets and variables → Actions. Добавь repository variable `SUPABASE_URL` со значением Project URL и repository secret `SUPABASE_ANON_KEY` со значением публичного anon/publishable key. Workflow автоматически передаст их Gradle при сборке. Ключ `anon` / publishable рассчитан на использование в клиенте при включённом RLS; `service_role` — нет.
 
-В этом коммите добавляется REST-клиент для SMS OTP. Он не подключится к действующему проекту, пока не заданы Project URL и публичный ключ. Экран регистрации и синхронизация чатов будут переключены на сервер после получения этих двух публичных настроек и проверки проекта.
+В этом коммите добавляется REST-клиент для SMS OTP. Он не подключится к действующему проекту, пока не заданы Project URL и публичный ключ. Экран регистрации уже содержит выбор страны, проверку номера и шаг SMS OTP; он начнёт обращаться к проекту после добавления этих двух настроек. После этого нужно отдельно проверить SMS-провайдера и тестовую регистрацию. Синхронизация чатов пока остаётся следующим этапом.
 
 ## Важные ограничения текущего этапа
 

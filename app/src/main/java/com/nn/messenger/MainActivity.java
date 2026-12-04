@@ -690,7 +690,7 @@ public final class MainActivity extends Activity {
             info.addView(text(title, TEXT, 15, true));
             info.addView(text("Облачный диалог · " + chat.optString("chat_type", "direct"), MUTED, 11, false));
             item.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
-            item.addView(text("Онлайн", CYAN, 9, true));
+            item.addView(text("Сервер", CYAN, 9, true));
             item.setOnClickListener(v -> showCloudChat(id, title));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
             params.bottomMargin = dp(8);

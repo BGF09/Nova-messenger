@@ -16,6 +16,8 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      NN_GOOGLE_SERVICES_JSON_B64: ${{ secrets.NN_GOOGLE_SERVICES_JSON_B64 }}
     steps:
       - name: Checkout NN and Telegram source
         uses: actions/checkout@v4
@@ -48,7 +50,7 @@ jobs:
           TELEGRAM_API_ID: ${{ secrets.NN_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.NN_API_HASH }}
         run: |
-          sed -i 's/^APP_PACKAGE=.*/APP_PACKAGE=com.nn.messenger/' gradle.properties
+          sed -i 's/^APP_PACKAGE=.*/APP_PACKAGE=com.bgf09.nn/' gradle.properties
           python3 - <<'PY'
           import os, re
           from pathlib import Path
@@ -62,6 +64,28 @@ jobs:
               raise SystemExit("Could not safely configure Telegram API credentials")
           path.write_text(source)
           PY
+
+      - name: Install NN Firebase configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -n "${NN_GOOGLE_SERVICES_JSON_B64:-}" ]]; then
+            printf '%s' "$NN_GOOGLE_SERVICES_JSON_B64" | base64 --decode > telegram-upstream/TMessagesProj/google-services.json
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p = Path("telegram-upstream/TMessagesProj/google-services.json")
+          cfg = json.loads(p.read_text())
+          clients = cfg.get("client", [])
+          if not any(x.get("client_info", {}).get("android_client_info", {}).get("package_name") == "com.bgf09.nn.web" for x in clients):
+              raise SystemExit("Firebase config must contain Android package com.bgf09.nn.web")
+          print("NN Firebase package verified.")
+          PY
+            cp telegram-upstream/TMessagesProj/google-services.json telegram-upstream/TMessagesProj_AppStandalone/google-services.json
+          else
+            echo "::error::NN_GOOGLE_SERVICES_JSON_B64 is required; build cannot use a fake Firebase configuration."
+            exit 1
+          fi
 
       - name: Build NN APK
         working-directory: telegram-upstream

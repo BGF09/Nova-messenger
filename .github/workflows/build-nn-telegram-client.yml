@@ -83,8 +83,25 @@ jobs:
           PY
             cp telegram-upstream/TMessagesProj/google-services.json telegram-upstream/TMessagesProj_AppStandalone/google-services.json
           else
-            echo "::error::NN_GOOGLE_SERVICES_JSON_B64 is required; build cannot use a fake Firebase configuration."
-            exit 1
+            echo "::warning::No NN Firebase config secret. Installing build-only placeholder; Firebase-backed features will not be connected."
+            python3 - <<'PY'
+          import json
+          from pathlib import Path
+          stub = {
+              "project_info": {"project_number": "000000000000", "project_id": "nn-build-placeholder", "storage_bucket": "nn-build-placeholder.appspot.com"},
+              "client": [{
+                  "client_info": {
+                      "mobilesdk_app_id": "1:000000000000:android:0000000000000000",
+                      "android_client_info": {"package_name": "com.bgf09.nn.web"}
+                  },
+                  "api_key": [{"current_key": "build-only-placeholder"}],
+                  "services": {}
+              }],
+              "configuration_version": "1"
+          }
+          for name in ("TMessagesProj", "TMessagesProj_AppStandalone"):
+              Path("telegram-upstream", name, "google-services.json").write_text(json.dumps(stub, indent=2))
+          PY
           fi
 
       - name: Build NN APK

@@ -151,6 +151,7 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      # Launch on a clean emulator to catch delayed process crashes.
       - name: Runtime smoke test on Android emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:

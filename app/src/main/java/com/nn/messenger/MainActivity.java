@@ -204,7 +204,7 @@ public final class MainActivity extends Activity {
             if (name.isEmpty()) showRegistration();
             else { displayName = name; showHome(); }
         }, CYAN);
-        actionCard(content, "⌁", "Подключить API NN", "Настроить сервер и регистрацию по SMS", this::showApiConnection, PURPLE);
+        actionCard(content, "⌁", "Подключить сервер", "Подключить сервер NN и проверить регистрацию", this::showApiConnection, PURPLE);
         TextView note = text("Демо-версия: профиль и тестовые данные хранятся только на устройстве. Серверная регистрация ещё не подключена.", MUTED, 11, false);
         note.setGravity(Gravity.CENTER);
         note.setPadding(dp(8), dp(16), dp(8), dp(8));
@@ -315,7 +315,7 @@ public final class MainActivity extends Activity {
 
         textAction(content, "← Назад", MUTED, this::showWelcome);
         if (!SupabaseAuthClient.isConfigured()) {
-            actionCard(content, "⌁", "Подключить API NN", "Ввести адрес Supabase и публичный ключ", this::showApiConnection, CYAN);
+            actionCard(content, "⌁", "Подключить сервер", "Настроить подключение к серверу NN", this::showApiConnection, CYAN);
             TextView setup = text("Можно продолжить в демо-режиме, пока сервер не настроен.", MUTED, 10, false);
             setup.setGravity(Gravity.CENTER);
             setup.setPadding(0, dp(4), 0, dp(4));
@@ -932,8 +932,8 @@ public final class MainActivity extends Activity {
         actionCard(content, "⌁", "Заблокированные", "Список пока пуст", () -> toast("Управление блокировками подключим с аккаунтами NN."), MUTED);
         section("СЕРВЕР И API");
         actionCard(content, SupabaseAuthClient.isConfigured() ? "✓" : "⌁",
-                "Подключить API NN",
-                SupabaseAuthClient.isConfigured() ? "Настройки API сохранены на этом устройстве" : "Сервер не настроен · нажми для подключения",
+                "Подключить сервер",
+                SupabaseAuthClient.isConfigured() ? "Подключение сохранено на этом устройстве" : "Проверить и подключить сервер",
                 this::showApiConnection, SupabaseAuthClient.isConfigured() ? CYAN : PURPLE);
         section("ПРИЛОЖЕНИЕ");
         actionCard(content, "⚙", "О NN Messenger", NativeCore.coreVersion(), () -> new AlertDialog.Builder(this)
@@ -957,11 +957,11 @@ public final class MainActivity extends Activity {
 
     private void showApiConnection() {
         currentTab = "api";
-        screen("Подключить API", "Настрой соединение приложения с сервером NN.", false);
+        screen("Подключить сервер", "Управляй подключением NN к серверу.", false);
 
         LinearLayout status = panel();
         boolean configured = SupabaseAuthClient.isConfigured();
-        status.addView(text(configured ? "Настройки API сохранены" : "API пока не подключён",
+        status.addView(text(configured ? "Сервер подключён" : "Сервер пока не подключён",
                 configured ? GREEN : GOLD, 15, true));
         status.addView(text(configured
                 ? "Проверь соединение кнопкой ниже. Для SMS также нужна включённая Phone Auth и настроенный SMS-провайдер в Supabase."
@@ -993,7 +993,7 @@ public final class MainActivity extends Activity {
         warning.setPadding(dp(3), dp(4), dp(3), dp(10));
         content.addView(warning);
 
-        actionButton(content, "Проверить и подключить API",
+        actionButton(content, "Проверить соединение с сервером",
                 "Сохранить адрес и проверить доступ к Supabase и таблице профилей",
                 PURPLE, () -> {
                     String projectUrl = url.getText().toString().trim();

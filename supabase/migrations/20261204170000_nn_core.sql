@@ -119,7 +119,7 @@ create or replace function public.nn_next_user_number()
 returns text
 language sql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
   select '+888 888 ' || substr(v.number_text, 1, 3) || ' ' || substr(v.number_text, 4, 3)
   from (select lpad(nextval('public.nn_user_id_seq')::text, 6, '0') as number_text) v;
@@ -129,7 +129,7 @@ create or replace function public.nn_handle_new_user()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_username text;
@@ -171,7 +171,7 @@ returns boolean
 language sql
 stable
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
   select exists (
     select 1 from public.nn_chat_members
@@ -187,7 +187,7 @@ create or replace function public.nn_create_chat(
 returns uuid
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_user_id uuid := auth.uid();
@@ -228,7 +228,7 @@ create or replace function public.nn_send_gift(p_recipient_id uuid, p_gift_id te
 returns uuid
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_sender_id uuid := auth.uid();
@@ -277,7 +277,7 @@ create or replace function public.nn_owner_adjust_wallet(
 returns void
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = ''
 as $$
 declare
   v_reference uuid := gen_random_uuid();
@@ -306,6 +306,30 @@ begin
   values (p_user_id, p_stars_delta, p_grams_delta, trim(p_reason), v_reference);
 end;
 $$;
+
+
+create or replace function public.nn_owner_set_admin(p_user_id uuid, p_make_admin boolean)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $
+declare
+  v_role text;
+begin
+  select role into v_role from public.nn_profiles where id = auth.uid();
+  if v_role is distinct from 'owner' then raise exception 'Owner role required'; end if;
+  if p_user_id is null or p_user_id = auth.uid() or p_make_admin is null then
+    raise exception 'Invalid role change';
+  end if;
+
+  update public.nn_profiles
+  set role = case when p_make_admin then 'admin' else 'user' end,
+      updated_at = now()
+  where id = p_user_id;
+  if not found then raise exception 'User not found'; end if;
+end;
+$;
 
 -- Row Level Security: user-facing clients never receive database-owner privileges.
 alter table public.nn_profiles enable row level security;
@@ -406,7 +430,9 @@ grant execute on function public.nn_create_chat(text, text, uuid[]) to authentic
 revoke all on function public.nn_send_gift(uuid, text) from public, anon;
 grant execute on function public.nn_send_gift(uuid, text) to authenticated;
 revoke all on function public.nn_owner_adjust_wallet(uuid, bigint, bigint, text) from public, anon;
+revoke all on function public.nn_owner_set_admin(uuid, boolean) from public, anon;
 grant execute on function public.nn_owner_adjust_wallet(uuid, bigint, bigint, text) to authenticated;
+grant execute on function public.nn_owner_set_admin(uuid, boolean) to authenticated;
 
 -- Enable message changes for Supabase Realtime where the standard publication exists.
 do $$

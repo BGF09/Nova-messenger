@@ -30,6 +30,9 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Build standalone APK
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
         run: gradle --no-daemon clean assembleDebug
       - name: Verify native libraries are packaged
         run: |

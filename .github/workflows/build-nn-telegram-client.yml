@@ -1,0 +1,78 @@
+name: Build NN Telegram-based Android client
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [nn-telegram-base]
+    paths:
+      - 'telegram-upstream'
+      - '.gitmodules'
+      - '.github/workflows/build-nn-telegram-client.yml'
+      - 'docs/NN-TELEGRAM-CLIENT-RU.md'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout NN and Telegram source
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Validate Telegram API credentials
+        env:
+          TELEGRAM_API_ID: ${{ vars.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          if ! [[ "$TELEGRAM_API_ID" =~ ^[0-9]+$ ]] || [[ -z "$TELEGRAM_API_HASH" ]]; then
+            echo "::error::Set repository variable TELEGRAM_API_ID and secret TELEGRAM_API_HASH before building."
+            exit 1
+          fi
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v4
+
+      - name: Install Android SDK, NDK and CMake
+        run: sdkmanager 'platforms;android-36' 'build-tools;36.0.0' 'ndk;27.2.12479018' 'cmake;3.22.1'
+
+      - name: Configure NN application identity and Telegram API
+        working-directory: telegram-upstream
+        env:
+          TELEGRAM_API_ID: ${{ vars.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: |
+          sed -i 's/^APP_PACKAGE=.*/APP_PACKAGE=com.nn.messenger/' gradle.properties
+          python3 - <<'PY'
+          import os, re
+          from pathlib import Path
+          path = Path("TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java")
+          source = path.read_text()
+          app_id = os.environ["TELEGRAM_API_ID"]
+          app_hash = os.environ["TELEGRAM_API_HASH"]
+          source, n1 = re.subn(r"public static int APP_ID = [0-9]+;", f"public static int APP_ID = {app_id};", source, count=1)
+          source, n2 = re.subn(r'public static String APP_HASH = "[0-9a-fA-F]+";', f'public static String APP_HASH = "{app_hash}";', source, count=1)
+          if n1 != 1 or n2 != 1:
+              raise SystemExit("Could not safely configure Telegram API credentials")
+          path.write_text(source)
+          PY
+
+      - name: Build NN APK
+        working-directory: telegram-upstream
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :TMessagesProj_AppStandalone:assembleAfatDebug
+
+      - name: Upload NN APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: NN-telegram-based-debug-apk
+          path: telegram-upstream/TMessagesProj_AppStandalone/build/outputs/apk/afat/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14

@@ -44,12 +44,12 @@ extern "C" JNIEXPORT jstring JNICALL
 Java_com_nn_messenger_NativeCore_nativeGetGiftCatalogJson(JNIEnv* env, jclass) {
     // Original NN gift concepts; demo catalogue only, not connected to payments.
     static const std::string catalog = R"json([
-      {"id":"moon_lantern","name":"Лунный фонарь","emoji":"\\uD83C\\uDFEE","price":80,"rarity":"Обычный","description":"Тёплый свет для особенного сообщения."},
-      {"id":"cosmic_cat","name":"Космокот","emoji":"\\uD83D\\uDC31","price":160,"rarity":"Редкий","description":"Маленький исследователь больших галактик."},
-      {"id":"mint_frog","name":"Мятный лягушонок","emoji":"\\uD83D\\uDC38","price":240,"rarity":"Редкий","description":"Плюшевый талисман NN в мятных оттенках."},
-      {"id":"star_crown","name":"Корона звезды","emoji":"\\uD83D\\uDC51","price":500,"rarity":"Эпический","description":"Для тех, кто делает каждый день ярче."},
-      {"id":"nebula_jar","name":"Баночка туманности","emoji":"\\uD83E\\uDD16","price":720,"rarity":"Эпический","description":"Крошечная галактика в стеклянной баночке."},
-      {"id":"golden_comet","name":"Золотая комета","emoji":"\\u2604\\uFE0F","price":1500,"rarity":"Легендарный","description":"Редкий знак внимания из коллекции NN."}
+      {"id":"moon_lantern","name":"Лунный фонарь","emoji":"\uD83C\uDFEE","price":80,"rarity":"Обычный","description":"Тёплый свет для особенного сообщения."},
+      {"id":"cosmic_cat","name":"Космокот","emoji":"\uD83D\uDC31","price":160,"rarity":"Редкий","description":"Маленький исследователь больших галактик."},
+      {"id":"mint_frog","name":"Мятный лягушонок","emoji":"\uD83D\uDC38","price":240,"rarity":"Редкий","description":"Плюшевый талисман NN в мятных оттенках."},
+      {"id":"star_crown","name":"Корона звезды","emoji":"\uD83D\uDC51","price":500,"rarity":"Эпический","description":"Для тех, кто делает каждый день ярче."},
+      {"id":"nebula_jar","name":"Баночка туманности","emoji":"\uD83E\uDD16","price":720,"rarity":"Эпический","description":"Крошечная галактика в стеклянной баночке."},
+      {"id":"golden_comet","name":"Золотая комета","emoji":"\u2604\uFE0F","price":1500,"rarity":"Легендарный","description":"Редкий знак внимания из коллекции NN."}
     ])json";
     return toJava(env, catalog);
 }

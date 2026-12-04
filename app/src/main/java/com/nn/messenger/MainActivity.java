@@ -528,67 +528,30 @@ public final class MainActivity extends Activity {
     }
 
     private void showHome() {
-        currentTab = "chats";
-        screen("Привет, " + (displayName.isEmpty() ? "друг" : displayName) + " ✨", "Твоё пространство для общения и маленьких радостей.", true);
-        LinearLayout hero = panel();
-        hero.setBackground(gradient(0xFF483C94, 0xFF245B80, 24));
-        TextView kicker = text("NN MESSENGER", 0xFFD8D0FF, 10, true);
-        hero.addView(kicker);
-        TextView title = text("Будь на связи.\nОставайся собой.", Color.WHITE, 25, true);
-        title.setPadding(0, dp(10), 0, dp(8));
-        hero.addView(title);
-        TextView sub = text("Личные сообщения, сообщества и подарки — в одном месте.", 0xFFE0E7FF, 13, false);
-        hero.addView(sub);
-        LinearLayout stats = row();
-        stats.setPadding(0, dp(18), 0, 0);
-        addHeroStat(stats, "0", "новых");
-        addHeroStat(stats, "6", "подарков");
-        addHeroStat(stats, "∞", "идей");
-        hero.addView(stats);
-        content.addView(hero);
-
-        spacer(content, 15);
-        section("БЫСТРЫЙ ДОСТУП");
-        actionCard(content, "✉", "Мои сообщения", "Открыть диалоги и избранное", this::showChats, PURPLE);
-        actionCard(content, "🎁", "Коллекция подарков", "Смотри оригинальные подарки NN", this::showGifts, GOLD);
-        actionCard(content, "♙", "Люди и контакты", "Твои знакомые в NN", this::showContacts, CYAN);
-
-        spacer(content, 12);
-        section("ТВОЙ АККАУНТ");
-        LinearLayout profile = row();
-        profile.setGravity(Gravity.CENTER_VERTICAL);
-        profile.setPadding(dp(15), dp(14), dp(15), dp(14));
-        profile.setBackground(round(PANEL, 18));
-        TextView avatar = text(prefs.getString("avatar", "🌙"), TEXT, 31, true);
-        avatar.setGravity(Gravity.CENTER);
-        profile.addView(avatar, new LinearLayout.LayoutParams(dp(54), dp(54)));
-        LinearLayout info = column();
-        info.setPadding(dp(12), 0, 0, 0);
-        info.addView(text(displayName, TEXT, 16, true));
-        info.addView(text("@" + prefs.getString("username", "nn_user"), MUTED, 12, false));
-        String virtualId = prefs.getString("nn_id", "");
-        if (!virtualId.isEmpty()) info.addView(text(virtualId, CYAN, 11, true));
-        profile.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView arrow = text("›", MUTED, 28, false);
-        profile.addView(arrow);
-        profile.setOnClickListener(v -> showProfile());
-        content.addView(profile);
-        spacer(content, 12);
-        boolean cloudAccount = isCloudAccount();
-        TextView demo = text(cloudAccount ? "АККАУНТ ПОДКЛЮЧЁН К СЕРВЕРУ NN" : "РЕЖИМ ДЕМО  ·  ДАННЫЕ ЛОКАЛЬНЫЕ", MUTED, 9, true);
-        demo.setGravity(Gravity.CENTER);
-        demo.setPadding(0, dp(5), 0, dp(10));
-        content.addView(demo);
+        // NN opens directly into the conversation list, like a real messaging app.
+        showChats();
     }
 
     private void showChats() {
         currentTab = "chats";
-        screen("Сообщения", "Твои диалоги и группы NN.", true);
-        actionCard(content, "＋", "Новый диалог или группа", isCloudAccount()
-                ? "Найти собеседника или создать облачную группу"
-                : "Создать локальный диалог для демонстрации", this::showNewChatDialog, PURPLE);
-        spacer(content, 10);
-        EditText search = field("⌕   Поиск по чатам", InputType.TYPE_CLASS_TEXT);
+        screen("Чаты", "Личные сообщения и группы.", true);
+        LinearLayout newMessage = row();
+        newMessage.setGravity(Gravity.CENTER_VERTICAL);
+        newMessage.setPadding(dp(4), dp(4), dp(4), dp(12));
+        TextView composeIcon = text("＋", Color.WHITE, 23, true);
+        composeIcon.setGravity(Gravity.CENTER);
+        composeIcon.setBackground(gradient(PURPLE, 0xFF5C91F2, 16));
+        newMessage.addView(composeIcon, new LinearLayout.LayoutParams(dp(46), dp(46)));
+        LinearLayout composeText = column();
+        composeText.setPadding(dp(12), 0, 0, 0);
+        composeText.addView(text("Новое сообщение", TEXT, 15, true));
+        composeText.addView(text(isCloudAccount()
+                ? "Найти человека или создать группу"
+                : "Начать новый диалог NN", MUTED, 11, false));
+        newMessage.addView(composeText, new LinearLayout.LayoutParams(0, -2, 1));
+        newMessage.setOnClickListener(v -> showNewChatDialog());
+        content.addView(newMessage);
+        EditText search = field("Поиск по чатам", InputType.TYPE_CLASS_TEXT);
         content.addView(search);
         spacer(content, 12);
         section("ВСЕ ДИАЛОГИ");
@@ -679,22 +642,27 @@ public final class MainActivity extends Activity {
             String id = chat.optString("id", "");
             LinearLayout item = row();
             item.setGravity(Gravity.CENTER_VERTICAL);
-            item.setPadding(dp(12), dp(11), dp(12), dp(11));
-            item.setBackground(round(PANEL, 17));
+            item.setPadding(dp(4), dp(10), dp(4), dp(10));
+            item.setBackgroundColor(Color.TRANSPARENT);
             TextView avatar = text("NN", TEXT, 16, true);
             avatar.setGravity(Gravity.CENTER);
-            avatar.setBackground(round(PANEL_ALT, 17));
+            avatar.setBackground(round(PANEL_ALT, 26));
             item.addView(avatar, new LinearLayout.LayoutParams(dp(52), dp(52)));
             LinearLayout info = column();
-            info.setPadding(dp(12), 0, 0, 0);
+            info.setPadding(dp(13), 0, 0, 0);
             info.addView(text(title, TEXT, 15, true));
-            info.addView(text("Облачный диалог · " + chat.optString("chat_type", "direct"), MUTED, 11, false));
+            info.addView(text("Облачный диалог · " + chat.optString("chat_type", "direct"), MUTED, 12, false));
             item.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
             item.addView(text("Сервер", CYAN, 9, true));
             item.setOnClickListener(v -> showCloudChat(id, title));
             LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
-            params.bottomMargin = dp(8);
+            params.bottomMargin = dp(0);
             target.addView(item, params);
+            View divider = new View(this);
+            divider.setBackgroundColor(0xFF202A41);
+            LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(-1, dp(1));
+            dividerParams.leftMargin = dp(65);
+            target.addView(divider, dividerParams);
         }
         if (!any) {
             String label = !cloudChatError.isEmpty() ? "Не удалось загрузить чаты: " + cloudChatError
@@ -727,22 +695,26 @@ public final class MainActivity extends Activity {
     private void addChatRow(LinearLayout parent, String name, String avatar, String preview, String state) {
         LinearLayout item = row();
         item.setGravity(Gravity.CENTER_VERTICAL);
-        item.setPadding(dp(12), dp(11), dp(12), dp(11));
-        item.setBackground(round(PANEL, 17));
+        item.setPadding(dp(4), dp(10), dp(4), dp(10));
+        item.setBackgroundColor(Color.TRANSPARENT);
         TextView av = text(avatar, TEXT, 25, true);
         av.setGravity(Gravity.CENTER);
-        av.setBackground(round(PANEL_ALT, 17));
+        av.setBackground(round(PANEL_ALT, 26));
         item.addView(av, new LinearLayout.LayoutParams(dp(52), dp(52)));
         LinearLayout details = column();
-        details.setPadding(dp(12), 0, 0, 0);
-        details.addView(text(name, TEXT, 15, true));
-        details.addView(text(preview, MUTED, 11, false));
+        details.setPadding(dp(13), 0, dp(8), 0);
+        details.addView(text(name, TEXT, 16, true));
+        details.addView(text(preview, MUTED, 12, false));
         item.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView marker = text(state, state.equals("Закреплено") ? GOLD : CYAN, 9, true);
+        TextView marker = text(state, state.equals("Закреплено") ? GOLD : MUTED, 10, true);
         item.addView(marker);
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
-        p.bottomMargin = dp(8);
         parent.addView(item, p);
+        View divider = new View(this);
+        divider.setBackgroundColor(0xFF202A41);
+        LinearLayout.LayoutParams dividerParams = new LinearLayout.LayoutParams(-1, dp(1));
+        dividerParams.leftMargin = dp(65);
+        parent.addView(divider, dividerParams);
         item.setOnClickListener(v -> { currentChat = name; showChat(); });
     }
 

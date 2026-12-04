@@ -22,7 +22,7 @@ jobs:
   build:
     name: Build NN debug APK
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
       NN_API_ID: ${{ secrets.NN_API_ID }}
       NN_API_HASH: ${{ secrets.NN_API_HASH }}
@@ -50,10 +50,16 @@ jobs:
             "ndk;27.2.12479018" \
             "cmake;3.22.1"
 
-      - name: Fetch official Telegram Android source
+      - name: Fetch pinned official Telegram Android source
+        shell: bash
         run: |
-          git clone --depth 1 --recurse-submodules --shallow-submodules \
-            https://github.com/TelegramMessenger/Telegram-Android.git telegram-source
+          set -euo pipefail
+          git init telegram-source
+          git -C telegram-source remote add origin https://github.com/TelegramMessenger/Telegram-Android.git
+          git -C telegram-source fetch --depth 1 origin ac44f6f261e74c46f0775e87860fd06669e61b09
+          git -C telegram-source checkout --detach FETCH_HEAD
+          git -C telegram-source submodule update --init --recursive --depth 1
+          echo "Telegram Android source revision: $(git -C telegram-source rev-parse HEAD)"
 
       - name: Install optional NN Firebase configuration
         if: ${{ env.NN_GOOGLE_SERVICES_JSON_B64 != '' }}
@@ -150,6 +156,9 @@ jobs:
 
           apk, aapt = sys.argv[1], sys.argv[2]
           badging = subprocess.check_output([aapt, "dump", "badging", apk], text=True)
+          package_line = next((line for line in badging.splitlines() if line.startswith("package:")), "")
+          if "name='com.bgf09.nn.web'" not in package_line:
+              raise SystemExit(f"Unexpected NN package ID: {package_line}")
           sdk_line = next((line for line in badging.splitlines() if line.startswith("sdkVersion:")), "")
           if not sdk_line:
               raise SystemExit("Could not read APK minimum SDK.")
@@ -177,3 +186,43 @@ jobs:
           path: telegram-source/TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      # Compilation alone does not catch startup crashes. Exercise the APK on
+      # Android 10 (API 29), matching the user's HONOR 30S OS level.
+      - name: Android 10 emulator startup smoke test
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect
+          script: |
+            set -euo pipefail
+            APK="$(find telegram-source/TMessagesProj_AppStandalone/build/outputs/apk -type f -name '*.apk' -print -quit)"
+            adb install "$APK"
+            adb logcat -c
+            adb shell monkey -p com.bgf09.nn.web -c android.intent.category.LAUNCHER 1
+            sleep 20
+            adb logcat -d -v time -t 6000 > "$RUNNER_TEMP/nn-android-10-smoke-logcat.txt"
+            PID="$(adb shell pidof com.bgf09.nn.web 2>/dev/null | tr -d '\\r' || true)"
+            if [[ -z "$PID" ]]; then
+              echo "NN process is not running after 20 seconds."
+              grep -n -A 35 -B 8 -E "FATAL EXCEPTION|Fatal signal|Process: com.bgf09.nn.web" "$RUNNER_TEMP/nn-android-10-smoke-logcat.txt" || true
+              exit 1
+            fi
+            if grep -Eq "FATAL EXCEPTION.*com.bgf09.nn.web|Process: com.bgf09.nn.web" "$RUNNER_TEMP/nn-android-10-smoke-logcat.txt"; then
+              echo "Android runtime reported a fatal NN process exception."
+              grep -n -A 35 -B 8 -E "FATAL EXCEPTION|Fatal signal|Process: com.bgf09.nn.web" "$RUNNER_TEMP/nn-android-10-smoke-logcat.txt" || true
+              exit 1
+            fi
+            echo "NN stayed running for 20 seconds on Android 10 emulator."
+
+      - name: Upload Android 10 smoke-test log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: NN-android-10-smoke-log
+          path: ${{ runner.temp }}/nn-android-10-smoke-logcat.txt
+          if-no-files-found: ignore
+          retention-days: 7

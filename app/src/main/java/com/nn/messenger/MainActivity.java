@@ -584,8 +584,8 @@ public final class MainActivity extends Activity {
     private void showChats() {
         currentTab = "chats";
         screen("Сообщения", "Твои диалоги и группы NN.", true);
-        actionCard(content, "＋", "Новый диалог", isCloudAccount()
-                ? "Найти собеседника по username или NN ID"
+        actionCard(content, "＋", "Новый диалог или группа", isCloudAccount()
+                ? "Найти собеседника или создать облачную группу"
                 : "Создать локальный диалог для демонстрации", this::showNewChatDialog, PURPLE);
         spacer(content, 10);
         EditText search = field("⌕   Поиск по чатам", InputType.TYPE_CLASS_TEXT);
@@ -748,7 +748,7 @@ public final class MainActivity extends Activity {
 
     private void showNewChatDialog() {
         if (isCloudAccount()) {
-            showCloudNewChatDialog();
+            showCloudChatTypeDialog();
             return;
         }
         EditText input = field("Название чата или группы", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
@@ -761,6 +761,107 @@ public final class MainActivity extends Activity {
                     currentChat = name;
                     showChat();
                 }).show();
+    }
+
+    private void showCloudChatTypeDialog() {
+        new AlertDialog.Builder(this).setTitle("Создать на сервере NN")
+                .setItems(new String[]{"Личный диалог", "Группу"}, (dialog, which) -> {
+                    if (which == 0) showCloudNewChatDialog();
+                    else showCloudNewGroupDialog();
+                })
+                .setNegativeButton("Отмена", null)
+                .show();
+    }
+
+    private void showCloudNewGroupDialog() {
+        LinearLayout form = column();
+        EditText title = field("Название группы", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        EditText members = field("Участники: user_one, user_two", InputType.TYPE_CLASS_TEXT);
+        form.addView(title);
+        spacer(form, 8);
+        form.addView(members);
+        TextView hint = text("Укажи username или NN ID участников через запятую. Создатель добавится автоматически.", MUTED, 11, false);
+        hint.setPadding(dp(3), dp(8), dp(3), 0);
+        form.addView(hint);
+        new AlertDialog.Builder(this).setTitle("Новая облачная группа")
+                .setView(form)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Создать", (dialog, which) -> {
+                    String groupTitle = title.getText().toString().trim();
+                    String memberText = members.getText().toString().trim();
+                    if (groupTitle.isEmpty() || groupTitle.length() > 80) {
+                        title.setError("Название: от 1 до 80 символов");
+                        return;
+                    }
+                    if (memberText.isEmpty()) {
+                        members.setError("Добавь хотя бы одного участника");
+                        return;
+                    }
+                    String[] lookups = memberText.split("[,;\\s]+");
+                    toast("Проверяем участников...");
+                    SupabaseAuthClient.getValidSession(this, new SupabaseAuthClient.SessionCallback() {
+                        @Override public void onSuccess(String accessToken, String userId) {
+                            resolveCloudGroupMembers(accessToken, userId, groupTitle, lookups,
+                                    0, new JSONArray(), new HashSet<String>());
+                        }
+                        @Override public void onError(String message) { toast(message); }
+                    });
+                }).show();
+    }
+
+    private void resolveCloudGroupMembers(String accessToken, String currentUserId,
+                                          String groupTitle, String[] lookups, int index,
+                                          JSONArray resolvedIds, Set<String> seenIds) {
+        if (index >= lookups.length) {
+            if (resolvedIds.length() == 0) {
+                toast("Добавь хотя бы одного другого пользователя.");
+                return;
+            }
+            SupabaseAuthClient.createGroupChat(accessToken, groupTitle, resolvedIds,
+                    new SupabaseAuthClient.Callback() {
+                @Override public void onSuccess(JSONObject created) {
+                    String chatId = created.optString("value", "");
+                    if (chatId.isEmpty()) {
+                        toast("Сервер создал группу. Обнови список диалогов.");
+                        showChats();
+                        return;
+                    }
+                    showCloudChat(chatId, groupTitle);
+                }
+                @Override public void onError(String message) {
+                    new AlertDialog.Builder(MainActivity.this).setTitle("Не удалось создать группу")
+                            .setMessage(message).setPositiveButton("OK", null).show();
+                }
+            });
+            return;
+        }
+
+        String lookup = lookups[index].trim();
+        if (lookup.isEmpty()) {
+            resolveCloudGroupMembers(accessToken, currentUserId, groupTitle, lookups,
+                    index + 1, resolvedIds, seenIds);
+            return;
+        }
+        SupabaseAuthClient.findProfile(accessToken, lookup, new SupabaseAuthClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                JSONArray rows = response.optJSONArray("rows");
+                JSONObject profile = rows == null ? null : rows.optJSONObject(0);
+                if (profile == null) {
+                    toast("Участник не найден: " + lookup);
+                    return;
+                }
+                String id = profile.optString("id", "");
+                if (!id.equals(currentUserId) && !id.isEmpty() && seenIds.add(id)) {
+                    resolvedIds.put(id);
+                }
+                resolveCloudGroupMembers(accessToken, currentUserId, groupTitle, lookups,
+                        index + 1, resolvedIds, seenIds);
+            }
+            @Override public void onError(String message) {
+                new AlertDialog.Builder(MainActivity.this).setTitle("Ошибка поиска участника")
+                        .setMessage(lookup + ": " + message).setPositiveButton("OK", null).show();
+            }
+        });
     }
 
     private void showCloudNewChatDialog() {

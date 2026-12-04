@@ -1,0 +1,13 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.nn.messenger'
+    compileSdk 35
+    defaultConfig {
+        applicationId 'com.nn.messenger'
+        minSdk 23
+        targetSdk 29
+        versionCode 1
+        versionName '0.1.0'
+    }
+}

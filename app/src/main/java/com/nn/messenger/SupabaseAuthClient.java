@@ -154,18 +154,18 @@ public final class SupabaseAuthClient {
         }
         execute("GET", "/auth/v1/settings", null, null, new Callback() {
             @Override public void onSuccess(JSONObject authSettings) {
-                execute("GET", "/rest/v1/nn_profiles?select=nn_id&limit=1", null, null,
+                execute("GET", "/rest/v1/nn_gifts_catalog?select=id&limit=1", null, null,
                         new Callback() {
                             @Override public void onSuccess(JSONObject profiles) {
                                 JSONObject result = new JSONObject();
                                 try {
                                     result.put("auth_api", "ok");
-                                    result.put("nn_profiles", "ok");
+                                    result.put("nn_core", "ok");
                                 } catch (JSONException ignored) {}
                                 if (callback != null) callback.onSuccess(result);
                             }
                             @Override public void onError(String message) {
-                                postError(callback, "Supabase доступен, но таблица nn_profiles не найдена или недоступна. Примени SQL-миграцию NN. Детали: " + message);
+                                postError(callback, "Supabase доступен, но таблица каталога NN не найдена или недоступна. Примени SQL-миграцию NN. Детали: " + message);
                             }
                         });
             }

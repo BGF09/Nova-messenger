@@ -26,12 +26,18 @@ import org.json.JSONObject;
 
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+
+import com.google.i18n.phonenumbers.NumberParseException;
+import com.google.i18n.phonenumbers.PhoneNumberUtil;
+import com.google.i18n.phonenumbers.Phonenumber;
 
 /**
  * NN standalone messenger prototype.
@@ -56,6 +62,10 @@ public final class MainActivity extends Activity {
     private String selectedAvatar = "🌙";
     private String currentChat = "Избранное";
     private String currentTab = "chats";
+    private String selectedCountryRegion = Locale.getDefault().getCountry();
+    private String pendingPhoneE164 = "";
+    private String pendingDisplayName = "";
+    private String pendingUsername = "";
     private final Map<String, ArrayList<String>> localMessages = new HashMap<>();
     private final ArrayList<String> chatNames = new ArrayList<>(Arrays.asList("Избранное", "Команда NN", "Идеи и заметки"));
     private final String[] chatAvatars = {"⭐", "🪐", "💬", "🦊", "🌿", "🎨"};
@@ -78,6 +88,7 @@ public final class MainActivity extends Activity {
         if ("chat".equals(currentTab)) showChats();
         else if ("gift_detail".equals(currentTab) || "inventory".equals(currentTab)) showGifts();
         else if ("edit_profile".equals(currentTab) || "privacy".equals(currentTab)) showSettings();
+        else if ("otp".equals(currentTab)) showRegistration();
         else showHome();
     }
 
@@ -199,47 +210,288 @@ public final class MainActivity extends Activity {
 
     private void showRegistration() {
         currentTab = "registration";
-        screen("Твой профиль NN", "Пара настроек — и можно знакомиться с приложением.", false);
-        LinearLayout avatarPanel = panel();
-        TextView avatarPreview = text(selectedAvatar, TEXT, 48, true);
+        screen("Создать аккаунт", "Зарегистрируйся по номеру телефона — твой NN ID появится автоматически.", false);
+
+        LinearLayout hero = panel();
+        TextView avatarPreview = text(selectedAvatar, TEXT, 46, true);
         avatarPreview.setGravity(Gravity.CENTER);
-        avatarPanel.addView(avatarPreview, new LinearLayout.LayoutParams(-1, dp(82)));
-        TextView choose = text("ВЫБЕРИ АВАТАР", MUTED, 10, true);
-        choose.setGravity(Gravity.CENTER);
-        avatarPanel.addView(choose);
+        hero.addView(avatarPreview, new LinearLayout.LayoutParams(-1, dp(70)));
+        TextView avatarLabel = text("ВЫБЕРИ АВАТАР", MUTED, 10, true);
+        avatarLabel.setGravity(Gravity.CENTER);
+        hero.addView(avatarLabel);
         LinearLayout choices = row();
         String[] avatars = {"🌙", "🦊", "🐸", "⭐", "🪐", "🐼"};
         for (String value : avatars) {
-            TextView option = text(value, TEXT, 25, true);
+            TextView option = text(value, TEXT, 23, true);
             option.setGravity(Gravity.CENTER);
-            option.setBackground(round(value.equals(selectedAvatar) ? PANEL_ALT : BG, 15));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(54), 1);
-            p.setMargins(dp(3), dp(10), dp(3), 0);
+            option.setBackground(round(value.equals(selectedAvatar) ? PANEL_ALT : BG, 14));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(48), 1);
+            p.setMargins(dp(2), dp(8), dp(2), 0);
             choices.addView(option, p);
             option.setOnClickListener(v -> { selectedAvatar = value; showRegistration(); });
         }
-        avatarPanel.addView(choices);
-        content.addView(avatarPanel);
-        spacer(content, 14);
-        EditText name = field("Как тебя называть", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
-        EditText username = field("@username — латиница, цифры и _", InputType.TYPE_CLASS_TEXT);
+        hero.addView(choices);
+        content.addView(hero);
+        spacer(content, 13);
+
+        EditText name = field("Твоё имя", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        EditText username = field("@username", InputType.TYPE_CLASS_TEXT);
         name.setText(prefs.getString("name", ""));
         username.setText(prefs.getString("username", ""));
         content.addView(name);
-        spacer(content, 9);
+        spacer(content, 8);
         content.addView(username);
-        spacer(content, 16);
-        actionButton(content, "Продолжить", "Создать локальный профиль", PURPLE, () -> {
+        spacer(content, 12);
+
+        CountryOption initial = findCountry(selectedCountryRegion);
+        if (initial == null) {
+            selectedCountryRegion = "US";
+            initial = findCountry(selectedCountryRegion);
+        }
+        TextView country = text(countryButtonLabel(initial), TEXT, 14, true);
+        country.setGravity(Gravity.CENTER_VERTICAL);
+        country.setPadding(dp(15), 0, dp(15), 0);
+        country.setMinHeight(dp(52));
+        country.setBackground(round(PANEL, 14));
+        content.addView(country);
+        country.setOnClickListener(v -> showCountryPicker(() -> {
+            CountryOption selected = findCountry(selectedCountryRegion);
+            country.setText(countryButtonLabel(selected));
+        }));
+        spacer(content, 8);
+
+        EditText phone = field("Номер телефона без кода страны", InputType.TYPE_CLASS_PHONE);
+        phone.setText(prefs.getString("phone_local_draft", ""));
+        content.addView(phone);
+        spacer(content, 8);
+        TextView helper = text("Мы отправим SMS-код для подтверждения номера. Номер +888 — твой будущий ID в NN, а не телефон.", MUTED, 11, false);
+        helper.setPadding(dp(4), dp(2), dp(4), dp(8));
+        content.addView(helper);
+
+        actionButton(content, "Получить SMS-код", "Подтвердить номер и создать NN ID", PURPLE, () -> {
             String n = name.getText().toString().trim();
             String u = NativeCore.normalizeUsername(username.getText().toString());
-            if (n.length() < 2) { name.setError("Укажи имя (минимум 2 символа)"); return; }
-            if (!NativeCore.isUsernameValid(u)) { username.setError("Username: 3–24 символа, латиница, цифры или _"); return; }
-            displayName = n;
-            prefs.edit().putString("name", n).putString("username", u)
-                    .putString("avatar", selectedAvatar).apply();
-            showHome();
+            if (n.length() < 2 || n.length() > 48) {
+                name.setError("Имя должно содержать от 2 до 48 символов");
+                return;
+            }
+            if (!NativeCore.isUsernameValid(u)) {
+                username.setError("Username: 3–24 символа, латиница, цифры или _");
+                return;
+            }
+            String e164 = normalizePhone(phone.getText().toString(), selectedCountryRegion);
+            if (e164 == null) {
+                phone.setError("Проверь номер и выбранную страну");
+                return;
+            }
+            if (!SupabaseAuthClient.isConfigured()) {
+                new AlertDialog.Builder(this)
+                        .setTitle("Сервер NN ещё не подключён")
+                        .setMessage("Экран регистрации готов, но SMS пока не отправляются. Сначала создай Supabase-проект, примени SQL-миграцию и добавь Project URL с публичным ключом в настройки сборки.")
+                        .setNegativeButton("Понятно", null)
+                        .setPositiveButton("Открыть демо", (d, w) -> createLocalDemoProfile(n, u))
+                        .show();
+                return;
+            }
+            pendingPhoneE164 = e164;
+            pendingDisplayName = n;
+            pendingUsername = u;
+            prefs.edit().putString("phone_local_draft", phone.getText().toString().trim()).apply();
+            actionButtonLoadingNotice();
+            SupabaseAuthClient.requestPhoneOtp(e164, n, u, new SupabaseAuthClient.Callback() {
+                @Override public void onSuccess(JSONObject response) {
+                    showOtpVerification();
+                    toast("Код отправлен. Проверь SMS.");
+                }
+                @Override public void onError(String message) {
+                    new AlertDialog.Builder(MainActivity.this).setTitle("Не удалось отправить SMS")
+                            .setMessage(message).setPositiveButton("OK", null).show();
+                }
+            });
         });
-        textAction(content, "Назад", MUTED, this::showWelcome);
+
+        textAction(content, "← Назад", MUTED, this::showWelcome);
+        if (!SupabaseAuthClient.isConfigured()) {
+            TextView setup = text("Сервер ещё не подключён · можно посмотреть демо-режим", MUTED, 10, false);
+            setup.setGravity(Gravity.CENTER);
+            setup.setPadding(0, dp(12), 0, dp(4));
+            content.addView(setup);
+        }
+    }
+
+    private void createLocalDemoProfile(String name, String username) {
+        displayName = name;
+        prefs.edit().putString("name", name).putString("username", username)
+                .putString("avatar", selectedAvatar).apply();
+        showHome();
+    }
+
+    private void actionButtonLoadingNotice() {
+        toast("Запрашиваем SMS-код…");
+    }
+
+    private static final class CountryOption {
+        final String region;
+        final String name;
+        final int callingCode;
+
+        CountryOption(String region, String name, int callingCode) {
+            this.region = region;
+            this.name = name;
+            this.callingCode = callingCode;
+        }
+
+        String label() {
+            return flagEmoji(region) + "  " + name + "  (+" + callingCode + ")";
+        }
+    }
+
+    private CountryOption findCountry(String region) {
+        if (region == null || region.length() != 2) return null;
+        try {
+            PhoneNumberUtil util = PhoneNumberUtil.getInstance();
+            if (!util.getSupportedRegions().contains(region.toUpperCase(Locale.ROOT))) return null;
+            Locale countryLocale = new Locale("", region.toUpperCase(Locale.ROOT));
+            return new CountryOption(region.toUpperCase(Locale.ROOT),
+                    countryLocale.getDisplayCountry(Locale.getDefault()),
+                    util.getCountryCodeForRegion(region.toUpperCase(Locale.ROOT)));
+        } catch (Exception error) {
+            return null;
+        }
+    }
+
+    private String countryButtonLabel(CountryOption option) {
+        return option == null ? "🌐  Выбрать страну" : option.label() + "  ▾";
+    }
+
+    private void showCountryPicker(Runnable onSelected) {
+        PhoneNumberUtil util = PhoneNumberUtil.getInstance();
+        ArrayList<CountryOption> countries = new ArrayList<>();
+        for (String region : util.getSupportedRegions()) {
+            CountryOption option = findCountry(region);
+            if (option != null && option.callingCode > 0 && !option.name.isEmpty()) countries.add(option);
+        }
+        Collections.sort(countries, Comparator.comparing(
+                option -> option.name.toLowerCase(Locale.getDefault())));
+        String[] labels = new String[countries.size()];
+        int selectedIndex = 0;
+        for (int i = 0; i < countries.size(); i++) {
+            labels[i] = countries.get(i).label();
+            if (countries.get(i).region.equalsIgnoreCase(selectedCountryRegion)) selectedIndex = i;
+        }
+        new AlertDialog.Builder(this).setTitle("Выбери страну")
+                .setSingleChoiceItems(labels, selectedIndex, (dialog, which) -> {
+                    selectedCountryRegion = countries.get(which).region;
+                    dialog.dismiss();
+                    onSelected.run();
+                }).setNegativeButton("Закрыть", null).show();
+    }
+
+    private String normalizePhone(String nationalNumber, String region) {
+        try {
+            PhoneNumberUtil util = PhoneNumberUtil.getInstance();
+            Phonenumber.PhoneNumber parsed = util.parse(nationalNumber.trim(), region);
+            if (!util.isValidNumber(parsed)) return null;
+            return util.format(parsed, PhoneNumberUtil.PhoneNumberFormat.E164);
+        } catch (NumberParseException | RuntimeException error) {
+            return null;
+        }
+    }
+
+    private static String flagEmoji(String region) {
+        if (region == null || region.length() != 2) return "🌐";
+        int first = Character.toUpperCase(region.charAt(0)) - 'A' + 0x1F1E6;
+        int second = Character.toUpperCase(region.charAt(1)) - 'A' + 0x1F1E6;
+        if (first < 0x1F1E6 || first > 0x1F1FF || second < 0x1F1E6 || second > 0x1F1FF) return "🌐";
+        return new String(Character.toChars(first)) + new String(Character.toChars(second));
+    }
+
+    private void showOtpVerification() {
+        currentTab = "otp";
+        screen("Подтверди номер", "Мы отправили одноразовый код на " + pendingPhoneE164 + ".", false);
+        LinearLayout panel = panel();
+        TextView icon = text("✉", PURPLE, 38, true);
+        icon.setGravity(Gravity.CENTER);
+        panel.addView(icon, new LinearLayout.LayoutParams(-1, dp(68)));
+        TextView message = text("Введи код из SMS", TEXT, 16, true);
+        message.setGravity(Gravity.CENTER);
+        panel.addView(message);
+        TextView number = text(pendingPhoneE164, CYAN, 13, true);
+        number.setGravity(Gravity.CENTER);
+        number.setPadding(0, dp(6), 0, dp(4));
+        panel.addView(number);
+        content.addView(panel);
+        spacer(content, 14);
+        EditText code = field("Код подтверждения", InputType.TYPE_CLASS_NUMBER);
+        code.setGravity(Gravity.CENTER);
+        code.setTextSize(22);
+        content.addView(code);
+        spacer(content, 12);
+        actionButton(content, "Подтвердить и войти", "После проверки выдадим твой NN ID", PURPLE, () -> {
+            String value = code.getText().toString().trim();
+            if (!value.matches("[0-9]{4,10}")) {
+                code.setError("Введи код из SMS");
+                return;
+            }
+            toast("Проверяем код…");
+            SupabaseAuthClient.verifyPhoneOtp(pendingPhoneE164, value, new SupabaseAuthClient.Callback() {
+                @Override public void onSuccess(JSONObject response) {
+                    String accessToken = response.optString("access_token", "");
+                    String refreshToken = response.optString("refresh_token", "");
+                    JSONObject user = response.optJSONObject("user");
+                    String userId = user == null ? "" : user.optString("id", "");
+                    if (accessToken.isEmpty() || userId.isEmpty()) {
+                        toast("Сервер не вернул активную сессию. Проверь настройки Phone Auth.");
+                        return;
+                    }
+                    JSONObject session = new JSONObject();
+                    try {
+                        session.put("access_token", accessToken);
+                        session.put("refresh_token", refreshToken);
+                        session.put("user_id", userId);
+                        SecureSessionStore.save(MainActivity.this, session);
+                    } catch (Exception error) {
+                        toast("Не удалось безопасно сохранить вход на устройстве.");
+                        return;
+                    }
+                    loadVerifiedProfile(accessToken, userId);
+                }
+                @Override public void onError(String message) {
+                    new AlertDialog.Builder(MainActivity.this).setTitle("Код не подошёл")
+                            .setMessage(message).setPositiveButton("Повторить", null).show();
+                }
+            });
+        });
+        textAction(content, "Изменить номер", MUTED, this::showRegistration);
+    }
+
+    private void loadVerifiedProfile(String accessToken, String userId) {
+        SupabaseAuthClient.getProfile(accessToken, userId, new SupabaseAuthClient.Callback() {
+            @Override public void onSuccess(JSONObject response) {
+                org.json.JSONArray rows = response.optJSONArray("rows");
+                JSONObject profile = rows == null ? null : rows.optJSONObject(0);
+                if (profile == null) {
+                    toast("Профиль NN не найден. Проверь, применена ли SQL-миграция.");
+                    return;
+                }
+                displayName = profile.optString("display_name", pendingDisplayName);
+                String username = profile.optString("username", pendingUsername);
+                String nnId = profile.optString("nn_id", "");
+                String role = profile.optString("role", "user");
+                prefs.edit().putString("name", displayName)
+                        .putString("username", username)
+                        .putString("avatar", selectedAvatar)
+                        .putString("nn_id", nnId)
+                        .putString("role", role)
+                        .putBoolean("server_account", true)
+                        .apply();
+                showHome();
+                toast("Добро пожаловать в NN · " + nnId);
+            }
+            @Override public void onError(String message) {
+                toast("Вход подтверждён, но профиль не загрузился: " + message);
+            }
+        });
     }
 
     private void showHome() {
@@ -281,6 +533,8 @@ public final class MainActivity extends Activity {
         info.setPadding(dp(12), 0, 0, 0);
         info.addView(text(displayName, TEXT, 16, true));
         info.addView(text("@" + prefs.getString("username", "nn_user"), MUTED, 12, false));
+        String virtualId = prefs.getString("nn_id", "");
+        if (!virtualId.isEmpty()) info.addView(text(virtualId, CYAN, 11, true));
         profile.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
         TextView arrow = text("›", MUTED, 28, false);
         profile.addView(arrow);
@@ -603,6 +857,16 @@ public final class MainActivity extends Activity {
         TextView username = text("@" + prefs.getString("username", "nn_user"), CYAN, 13, true);
         username.setGravity(Gravity.CENTER);
         profile.addView(username);
+        String virtualId = prefs.getString("nn_id", "");
+        if (!virtualId.isEmpty()) {
+            TextView nnNumber = text(virtualId, CYAN, 14, true);
+            nnNumber.setGravity(Gravity.CENTER);
+            nnNumber.setPadding(0, dp(8), 0, 0);
+            profile.addView(nnNumber);
+            TextView role = text(prefs.getString("role", "user").toUpperCase(Locale.ROOT), GOLD, 10, true);
+            role.setGravity(Gravity.CENTER);
+            profile.addView(role);
+        }
         TextView about = text(prefs.getString("about", "Рад(а) быть частью NN ✨"), MUTED, 12, false);
         about.setGravity(Gravity.CENTER);
         about.setPadding(dp(5), dp(10), dp(5), dp(3));

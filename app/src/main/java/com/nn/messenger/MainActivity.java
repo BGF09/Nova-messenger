@@ -1345,7 +1345,7 @@ public final class MainActivity extends Activity {
                         @Override public void onSuccess(JSONObject response) {
                             new AlertDialog.Builder(MainActivity.this)
                                     .setTitle("API подключён")
-                                    .setMessage("Supabase отвечает, таблица профилей NN найдена. Перед регистрацией проверь, что Phone Auth и SMS-провайдер включены в Supabase.")
+                                    .setMessage("Supabase отвечает, базовая таблица NN найдена. Перед регистрацией проверь, что Phone Auth и SMS-провайдер включены в Supabase.")
                                     .setPositiveButton("Готово", (dialog, which) -> showSettings())
                                     .show();
                         }

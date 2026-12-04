@@ -85,13 +85,13 @@ jobs:
           configure.bat x64
           -D TDESKTOP_API_ID=%NN_API_ID%
           -D TDESKTOP_API_HASH=%NN_API_HASH%
-          -D CMAKE_CONFIGURATION_TYPES=Release
+          -D CMAKE_CONFIGURATION_TYPES=Debug
           -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=
 
       - name: Build NN Desktop
         shell: cmd
         working-directory: tdesktop-source
-        run: cmake --build out --config Release --parallel 2
+        run: cmake --build out --config Debug --parallel 2
 
       - name: Verify NN Desktop executable
         shell: pwsh

@@ -73,25 +73,25 @@ jobs:
           path = Path("TMessagesProj/src/main/java/org/telegram/messenger/ApplicationLoader.java")
           source = path.read_text()
           old = """        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
-                      org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
-                      org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
-                  }), 3000);"""
+            org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
+            org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
+        }), 3000);"""
           new = """        AndroidUtilities.runOnUIThread(() -> Utilities.globalQueue.postRunnable(() -> {
-                      try {
-                          org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
-                      } catch (Throwable error) {
-                          if (error instanceof VirtualMachineError) throw (VirtualMachineError) error;
-                          if (error instanceof ThreadDeath) throw (ThreadDeath) error;
-                          FileLog.e(error);
-                      }
-                      try {
-                          org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
-                      } catch (Throwable error) {
-                          if (error instanceof VirtualMachineError) throw (VirtualMachineError) error;
-                          if (error instanceof ThreadDeath) throw (ThreadDeath) error;
-                          FileLog.e(error);
-                      }
-                  }), 3000);"""
+            try {
+                org.telegram.utils.twidget.WidgetSandboxSession.prewarmEngine(applicationContext);
+            } catch (Throwable error) {
+                if (error instanceof VirtualMachineError) throw (VirtualMachineError) error;
+                if (error instanceof ThreadDeath) throw (ThreadDeath) error;
+                FileLog.e(error);
+            }
+            try {
+                org.telegram.ui.Dictation.DictationLid.ensureOnStartup(applicationContext);
+            } catch (Throwable error) {
+                if (error instanceof VirtualMachineError) throw (VirtualMachineError) error;
+                if (error instanceof ThreadDeath) throw (ThreadDeath) error;
+                FileLog.e(error);
+            }
+        }), 3000);"""
           if old not in source:
               raise SystemExit("Expected delayed startup block was not found; refusing to patch a different upstream source.")
           path.write_text(source.replace(old, new, 1))

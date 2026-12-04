@@ -311,6 +311,36 @@ public final class SupabaseAuthClient {
         execute("POST", "/rest/v1/rpc/nn_create_chat", accessToken, payload, callback);
     }
 
+    public static void createGroupChat(String accessToken, String title,
+                                       JSONArray memberIds, Callback callback) {
+        String cleanTitle = title == null ? "" : title.trim();
+        if (cleanTitle.isEmpty() || cleanTitle.length() > 80) {
+            postError(callback, "Название группы должно содержать от 1 до 80 символов.");
+            return;
+        }
+        if (memberIds == null || memberIds.length() < 1 || memberIds.length() > 199) {
+            postError(callback, "Добавь от 1 до 199 участников группы.");
+            return;
+        }
+        for (int i = 0; i < memberIds.length(); i++) {
+            String id = memberIds.optString(i, "");
+            if (!id.matches(UUID_PATTERN)) {
+                postError(callback, "Один из участников имеет неверный NN ID.");
+                return;
+            }
+        }
+        JSONObject payload = new JSONObject();
+        try {
+            payload.put("p_title", cleanTitle);
+            payload.put("p_chat_type", "group");
+            payload.put("p_member_ids", memberIds);
+        } catch (JSONException error) {
+            postError(callback, "Не удалось подготовить создание группы.");
+            return;
+        }
+        execute("POST", "/rest/v1/rpc/nn_create_chat", accessToken, payload, callback);
+    }
+
     public static void getMessages(String accessToken, String chatId, Callback callback) {
         if (chatId == null || !chatId.matches(UUID_PATTERN)) {
             postError(callback, "Идентификатор чата неверен.");

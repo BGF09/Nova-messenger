@@ -75,6 +75,7 @@ public final class MainActivity extends Activity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         prefs = getSharedPreferences("nn_local", MODE_PRIVATE);
+        SupabaseAuthClient.loadConfig(this);
         displayName = prefs.getString("name", "");
         selectedAvatar = prefs.getString("avatar", "🌙");
         getWindow().setStatusBarColor(BG);
@@ -89,6 +90,7 @@ public final class MainActivity extends Activity {
         else if ("gift_detail".equals(currentTab) || "inventory".equals(currentTab)) showGifts();
         else if ("edit_profile".equals(currentTab) || "privacy".equals(currentTab)) showSettings();
         else if ("otp".equals(currentTab)) showRegistration();
+        else if ("api".equals(currentTab)) showSettings();
         else showHome();
     }
 
@@ -202,6 +204,7 @@ public final class MainActivity extends Activity {
             if (name.isEmpty()) showRegistration();
             else { displayName = name; showHome(); }
         }, CYAN);
+        actionCard(content, "⌁", "Подключить API NN", "Настроить сервер и регистрацию по SMS", this::showApiConnection, PURPLE);
         TextView note = text("Демо-версия: профиль и тестовые данные хранятся только на устройстве. Серверная регистрация ещё не подключена.", MUTED, 11, false);
         note.setGravity(Gravity.CENTER);
         note.setPadding(dp(8), dp(16), dp(8), dp(8));
@@ -312,9 +315,10 @@ public final class MainActivity extends Activity {
 
         textAction(content, "← Назад", MUTED, this::showWelcome);
         if (!SupabaseAuthClient.isConfigured()) {
-            TextView setup = text("Сервер ещё не подключён · можно посмотреть демо-режим", MUTED, 10, false);
+            actionCard(content, "⌁", "Подключить API NN", "Ввести адрес Supabase и публичный ключ", this::showApiConnection, CYAN);
+            TextView setup = text("Можно продолжить в демо-режиме, пока сервер не настроен.", MUTED, 10, false);
             setup.setGravity(Gravity.CENTER);
-            setup.setPadding(0, dp(12), 0, dp(4));
+            setup.setPadding(0, dp(4), 0, dp(4));
             content.addView(setup);
         }
     }
@@ -926,6 +930,11 @@ public final class MainActivity extends Activity {
         section("ПРИВАТНОСТЬ");
         actionCard(content, "◉", "Кто видит мой профиль", prefs.getString("profile_visibility", "Все пользователи"), this::showPrivacy, CYAN);
         actionCard(content, "⌁", "Заблокированные", "Список пока пуст", () -> toast("Управление блокировками подключим с аккаунтами NN."), MUTED);
+        section("СЕРВЕР И API");
+        actionCard(content, SupabaseAuthClient.isConfigured() ? "✓" : "⌁",
+                "Подключить API NN",
+                SupabaseAuthClient.isConfigured() ? "Настройки API сохранены на этом устройстве" : "Сервер не настроен · нажми для подключения",
+                this::showApiConnection, SupabaseAuthClient.isConfigured() ? CYAN : PURPLE);
         section("ПРИЛОЖЕНИЕ");
         actionCard(content, "⚙", "О NN Messenger", NativeCore.coreVersion(), () -> new AlertDialog.Builder(this)
                 .setTitle("NN Messenger 0.2")
@@ -944,6 +953,88 @@ public final class MainActivity extends Activity {
         actionCard(content, enabled ? "✓" : "○", title, subtitle + (enabled ? " · Вкл." : " · Выкл."),
                 () -> { prefs.edit().putBoolean(key, !prefs.getBoolean(key, defaultValue)).apply(); showSettings(); },
                 enabled ? CYAN : MUTED);
+    }
+
+    private void showApiConnection() {
+        currentTab = "api";
+        screen("Подключить API", "Настрой соединение приложения с сервером NN.", false);
+
+        LinearLayout status = panel();
+        boolean configured = SupabaseAuthClient.isConfigured();
+        status.addView(text(configured ? "Настройки API сохранены" : "API пока не подключён",
+                configured ? GREEN : GOLD, 15, true));
+        status.addView(text(configured
+                ? "Проверь соединение кнопкой ниже. Для SMS также нужна включённая Phone Auth и настроенный SMS-провайдер в Supabase."
+                : "Введи Project URL и публичный anon / publishable key из Supabase. Эти данные можно вводить только в самом приложении.",
+                MUTED, 11, false));
+        content.addView(status);
+        spacer(content, 12);
+
+        TextView urlLabel = text("PROJECT URL", MUTED, 10, true);
+        urlLabel.setPadding(dp(3), 0, 0, dp(5));
+        content.addView(urlLabel);
+        EditText url = field("https://твой-проект.supabase.co",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        url.setText(SupabaseAuthClient.getConfiguredUrl());
+        content.addView(url);
+        spacer(content, 10);
+
+        TextView keyLabel = text("ПУБЛИЧНЫЙ ANON / PUBLISHABLE KEY", MUTED, 10, true);
+        keyLabel.setPadding(dp(3), 0, 0, dp(5));
+        content.addView(keyLabel);
+        EditText key = field("Вставь публичный ключ Supabase",
+                InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        key.setText(SupabaseAuthClient.getConfiguredPublicKey());
+        content.addView(key);
+        spacer(content, 7);
+
+        TextView warning = text("Не вводи service_role или secret key. Они дают расширенные права и не должны храниться в Android-приложении.",
+                GOLD, 11, false);
+        warning.setPadding(dp(3), dp(4), dp(3), dp(10));
+        content.addView(warning);
+
+        actionButton(content, "Проверить и подключить API",
+                "Сохранить адрес и проверить доступ к Supabase и таблице профилей",
+                PURPLE, () -> {
+                    String projectUrl = url.getText().toString().trim();
+                    String publicKey = key.getText().toString().trim();
+                    String validationError = SupabaseAuthClient.saveConfig(this, projectUrl, publicKey);
+                    if (validationError != null) {
+                        new AlertDialog.Builder(this).setTitle("Проверь настройки API")
+                                .setMessage(validationError).setPositiveButton("OK", null).show();
+                        return;
+                    }
+                    toast("Проверяем подключение к серверу NN...");
+                    SupabaseAuthClient.checkConnection(new SupabaseAuthClient.Callback() {
+                        @Override public void onSuccess(JSONObject response) {
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("API подключён")
+                                    .setMessage("Supabase отвечает, таблица профилей NN найдена. Перед регистрацией проверь, что Phone Auth и SMS-провайдер включены в Supabase.")
+                                    .setPositiveButton("Готово", (dialog, which) -> showSettings())
+                                    .show();
+                        }
+                        @Override public void onError(String message) {
+                            new AlertDialog.Builder(MainActivity.this)
+                                    .setTitle("Не удалось подключить API")
+                                    .setMessage(message + "\\n\\nПроверь Project URL, публичный ключ и применение SQL-миграции NN.")
+                                    .setPositiveButton("Исправить", (dialog, which) -> showApiConnection())
+                                    .show();
+                        }
+                    });
+                });
+
+        if (configured) {
+            textAction(content, "Удалить настройки API с этого телефона", GOLD, () -> {
+                new AlertDialog.Builder(this).setTitle("Отключить API?")
+                        .setMessage("Адрес проекта и публичный ключ будут удалены с этого устройства.")
+                        .setNegativeButton("Отмена", null)
+                        .setPositiveButton("Отключить", (dialog, which) -> {
+                            SupabaseAuthClient.clearConfig(this);
+                            showApiConnection();
+                        }).show();
+            });
+        }
+        textAction(content, "Назад", MUTED, this::showSettings);
     }
 
     private void showPrivacy() {

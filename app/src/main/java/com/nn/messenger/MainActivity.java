@@ -7,36 +7,844 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
+import android.text.Editable;
 import android.text.InputType;
+import android.text.TextWatcher;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.Button;
+import android.view.inputmethod.InputMethodManager;
+import android.content.Context;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.widget.Toast;
 
-/** First standalone NN client prototype. Account and chats are local demo data until a backend exists. */
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * NN standalone messenger prototype.
+ * Native product logic is implemented in C++17; Android views are a thin platform UI layer.
+ * All accounts, chats and gifts are local demo data until a real backend is connected.
+ */
 public final class MainActivity extends Activity {
-    private static final int BG=0xFFF4F6FC, INK=0xFF171B2D, MUTED=0xFF788096, PURPLE=0xFF7157E8, BLUE=0xFF4D83F4;
+    private static final int BG = 0xFF0B1020;
+    private static final int PANEL = 0xFF151D33;
+    private static final int PANEL_ALT = 0xFF1D2944;
+    private static final int TEXT = 0xFFF3F5FF;
+    private static final int MUTED = 0xFF91A0BC;
+    private static final int PURPLE = 0xFF9277FF;
+    private static final int CYAN = 0xFF58D9D0;
+    private static final int GOLD = 0xFFFFCF70;
+    private static final int GREEN = 0xFF6DDAA7;
+
     private SharedPreferences prefs;
     private LinearLayout root;
-    private String displayName;
-    @Override public void onCreate(Bundle b){super.onCreate(b);prefs=getSharedPreferences("nn_local",MODE_PRIVATE);displayName=prefs.getString("name","");getWindow().setStatusBarColor(BG);getWindow().setNavigationBarColor(Color.WHITE);getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR|View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);if(displayName.isEmpty())showWelcome();else showHome();}
-    private void base(String title,String subtitle){root=new LinearLayout(this);root.setOrientation(1);root.setBackgroundColor(BG);root.setPadding(dp(22),dp(26),dp(22),dp(20));setContentView(root);TextView t=txt(title,INK,27,true);root.addView(t);TextView s=txt(subtitle,MUTED,14,false);s.setPadding(0,dp(7),0,dp(20));root.addView(s);}
-    private void showWelcome(){base("Твой новый круг общения","Добро пожаловать в NN — общение в своём стиле.");TextView logo=txt("NN",Color.WHITE,36,true);logo.setGravity(Gravity.CENTER);logo.setBackground(shape(PURPLE,dp(27)));LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(dp(88),dp(88));lp.gravity=Gravity.CENTER_HORIZONTAL;lp.bottomMargin=dp(26);root.addView(logo,lp);TextView headline=txt("Всё начинается с тебя",INK,22,true);headline.setGravity(Gravity.CENTER);root.addView(headline);TextView desc=txt("Создай профиль, выбери аватар и настрой плавность интерфейса. Сейчас это локальный прототип — сервер подключим следующим этапом.",MUTED,14,false);desc.setGravity(Gravity.CENTER);desc.setPadding(0,dp(12),0,dp(26));root.addView(desc);button(root,"Создать аккаунт",this::showRegistration);button(root,"Настройки оформления",this::showSettings);}
-    private void showRegistration(){base("Создать профиль","Это пока локальная регистрация на этом устройстве.");EditText name=field("Как тебя называть",InputType.TYPE_CLASS_TEXT);EditText nick=field("Придумай @username",InputType.TYPE_CLASS_TEXT);root.addView(name);space(root,10);root.addView(nick);space(root,16);TextView av=txt("Выбери аватар",INK,15,true);root.addView(av);LinearLayout avatars=new LinearLayout(this);avatars.setGravity(Gravity.CENTER);String[] emojis={"🌙","🦊","🐸","⭐","🪐"};for(String e:emojis){TextView v=txt(e,INK,26,true);v.setGravity(Gravity.CENTER);v.setBackground(shape(Color.WHITE,dp(18)));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,dp(58),1);p.setMargins(dp(3),dp(10),dp(3),dp(16));avatars.addView(v,p);v.setOnClickListener(w->{prefs.edit().putString("avatar",e).apply();});}root.addView(avatars);button(root,"Продолжить",()->{String n=name.getText().toString().trim();String u=nick.getText().toString().trim().replace("@","");if(n.isEmpty()){name.setError("Введи имя");return;}if(u.isEmpty()){nick.setError("Придумай username");return;}displayName=n;prefs.edit().putString("name",n).putString("username",u).apply();showHome();});button(root,"Назад",this::showWelcome);}
-    private void showHome(){base("Привет, "+displayName+" 👋","Твои сообщения и люди рядом — в одном месте.");LinearLayout profile=card();TextView av=txt(prefs.getString("avatar","🌙"),INK,34,true);av.setGravity(Gravity.CENTER);profile.addView(av,new LinearLayout.LayoutParams(dp(66),dp(66)));TextView nm=txt(displayName,INK,19,true);nm.setPadding(0,dp(8),0,dp(2));profile.addView(nm);profile.addView(txt("@"+prefs.getString("username","nn_user"),MUTED,13,false));root.addView(profile);space(root,16);button(root,"✉   Сообщения",()->new AlertDialog.Builder(this).setTitle("Чаты NN").setMessage("Здесь появятся твои диалоги после подключения сервера. Пока это демонстрационный экран.").setPositiveButton("Понятно",null).show());button(root,"🎁   Подарки · Stars и Grams",()->new AlertDialog.Builder(this).setTitle("NN Gifts").setMessage("NN Stars: 0\nNN Grams: 0\n\nБаланс пока демонстрационный. Покупки не выполняются.").setPositiveButton("Ок",null).show());button(root,"⚙   Настройки",this::showSettings);button(root,"Мой профиль",this::showProfile);}
-    private void showProfile(){base("Мой профиль","Твоя публичная карточка NN.");TextView av=txt(prefs.getString("avatar","🌙"),INK,48,true);av.setGravity(Gravity.CENTER);av.setBackground(shape(Color.WHITE,dp(34)));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(dp(104),dp(104));p.gravity=Gravity.CENTER_HORIZONTAL;root.addView(av,p);TextView n=txt(displayName,INK,23,true);n.setGravity(Gravity.CENTER);n.setPadding(0,dp(12),0,dp(3));root.addView(n);TextView u=txt("@"+prefs.getString("username","nn_user"),MUTED,14,false);u.setGravity(Gravity.CENTER);root.addView(u);button(root,"Настройки",this::showSettings);button(root,"На главную",this::showHome);}
-    private void showSettings(){base("Настройки NN","Подстрой приложение под себя.");addSection("ВНЕШНИЙ ВИД");button(root,"Тема: светлая",()->new AlertDialog.Builder(this).setTitle("Тема").setItems(new String[]{"Светлая","Тёмная","Как в системе"},(d,w)->toast("Тема будет включена в следующем обновлении" )).show());addSection("ПЛАВНОСТЬ ИНТЕРФЕЙСА");String[] modes={"Обычная","Плавная","Очень плавная"};int current=prefs.getInt("motion",1);for(int i=0;i<modes.length;i++){final int mode=i;button(root,(current==i?"●  ":"○  ")+modes[i],()->{prefs.edit().putInt("motion",mode).apply();showSettings();});}addSection("ПРОФИЛЬ И ПРИЛОЖЕНИЕ");button(root,"Изменить профиль",this::showProfile);button(root,"Уведомления",()->toast("Уведомления подключим вместе с сервером"));button(root,"Конфиденциальность",()->toast("Настройки приватности появятся до запуска сервера"));button(root,"Выйти из локального профиля",()->new AlertDialog.Builder(this).setMessage("Очистить локальный профиль на этом устройстве?").setNegativeButton("Отмена",null).setPositiveButton("Очистить",(d,w)->{prefs.edit().clear().apply();displayName="";showWelcome();}).show());button(root,"Назад",this::showHome);}
-    private void addSection(String s){TextView t=txt(s,PURPLE,11,true);t.setPadding(dp(4),dp(18),0,dp(6));root.addView(t);}
-    private EditText field(String hint,int type){EditText e=new EditText(this);e.setSingleLine(true);e.setHint(hint);e.setInputType(type);e.setTextColor(INK);e.setHintTextColor(MUTED);e.setPadding(dp(16),0,dp(16),0);e.setBackground(shape(Color.WHITE,dp(16)));return e;}
-    private void button(LinearLayout parent,String label,Runnable action){Button b=new Button(this);b.setText(label);b.setAllCaps(false);b.setTextColor(INK);b.setTextSize(15);b.setBackground(shape(Color.WHITE,dp(16)));b.setOnClickListener(v->action.run());LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(54));p.bottomMargin=dp(10);parent.addView(b,p);}
-    private LinearLayout card(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);l.setPadding(dp(18),dp(18),dp(18),dp(18));l.setBackground(shape(Color.WHITE,dp(22)));return l;}
-    private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(radius);return d;}
-    private TextView txt(String s,int c,int size,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextColor(c);t.setTextSize(size);t.setTypeface(Typeface.DEFAULT,bold?Typeface.BOLD:Typeface.NORMAL);return t;}
-    private void space(LinearLayout l,int h){View v=new View(this);l.addView(v,new LinearLayout.LayoutParams(1,dp(h)));}
-    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
-    private void toast(String s){android.widget.Toast.makeText(this,s,android.widget.Toast.LENGTH_SHORT).show();}
+    private LinearLayout content;
+    private String displayName = "";
+    private String selectedAvatar = "🌙";
+    private String currentChat = "Избранное";
+    private String currentTab = "chats";
+    private final Map<String, ArrayList<String>> localMessages = new HashMap<>();
+    private final ArrayList<String> chatNames = new ArrayList<>(Arrays.asList("Избранное", "Команда NN", "Идеи и заметки"));
+    private final String[] chatAvatars = {"⭐", "🪐", "💬", "🦊", "🌿", "🎨"};
+    private final String[] contactNames = {"Алекс", "Мира", "Сэм", "Лина", "Рэй", "Тим"};
+    private final String[] contactAvatars = {"🦊", "🌷", "🐼", "🦋", "🐻", "🌙"};
+
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        prefs = getSharedPreferences("nn_local", MODE_PRIVATE);
+        displayName = prefs.getString("name", "");
+        selectedAvatar = prefs.getString("avatar", "🌙");
+        getWindow().setStatusBarColor(BG);
+        getWindow().setNavigationBarColor(BG);
+        getWindow().getDecorView().setSystemUiVisibility(0);
+        if (displayName.isEmpty()) showWelcome();
+        else showHome();
+    }
+
+    @Override public void onBackPressed() {
+        if ("chat".equals(currentTab)) showChats();
+        else if ("gift_detail".equals(currentTab) || "inventory".equals(currentTab)) showGifts();
+        else if ("edit_profile".equals(currentTab) || "privacy".equals(currentTab)) showSettings();
+        else showHome();
+    }
+
+    private LinearLayout screen(String title, String subtitle, boolean navigation) {
+        root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setBackgroundColor(BG);
+        root.setPadding(dp(18), dp(18), dp(18), dp(8));
+        setContentView(root);
+
+        LinearLayout brandLine = row();
+        TextView brand = text("NN", PURPLE, 13, true);
+        brand.setGravity(Gravity.CENTER);
+        brand.setBackground(round(PANEL_ALT, 12));
+        brandLine.addView(brand, new LinearLayout.LayoutParams(dp(34), dp(30)));
+        TextView brandCaption = text("  M E S S E N G E R", MUTED, 10, true);
+        brandCaption.setGravity(Gravity.CENTER_VERTICAL);
+        brandLine.addView(brandCaption, new LinearLayout.LayoutParams(0, dp(30), 1));
+        TextView core = text(NativeCore.isLoaded() ? "C++" : "DEMO", CYAN, 10, true);
+        core.setGravity(Gravity.CENTER);
+        core.setBackground(round(PANEL, 10));
+        brandLine.addView(core, new LinearLayout.LayoutParams(dp(48), dp(28)));
+        root.addView(brandLine);
+
+        TextView heading = text(title, TEXT, 27, true);
+        heading.setPadding(0, dp(18), 0, dp(3));
+        root.addView(heading);
+        TextView description = text(subtitle, MUTED, 13, false);
+        description.setPadding(0, 0, 0, dp(16));
+        root.addView(description);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        scroll.setClipToPadding(false);
+        content = column();
+        scroll.addView(content, new ScrollView.LayoutParams(-1, -2));
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        if (navigation) addNavigation(root);
+        return content;
+    }
+
+    private void addNavigation(LinearLayout parent) {
+        LinearLayout bar = row();
+        bar.setGravity(Gravity.CENTER);
+        bar.setPadding(dp(4), dp(8), dp(4), dp(4));
+        bar.setBackground(round(PANEL, 20));
+        String[][] items = {
+            {"chats", "✉", "Чаты"},
+            {"contacts", "♙", "Люди"},
+            {"gifts", "🎁", "Подарки"},
+            {"profile", "◉", "Профиль"},
+            {"settings", "⚙", "Ещё"}
+        };
+        for (String[] item : items) {
+            final String key = item[0];
+            boolean active = currentTab.equals(key) || ("chat".equals(currentTab) && "chats".equals(key))
+                    || ("gift_detail".equals(currentTab) || "inventory".equals(currentTab)) && "gifts".equals(key)
+                    || ("edit_profile".equals(currentTab) && "profile".equals(key))
+                    || ("privacy".equals(currentTab) && "settings".equals(key));
+            LinearLayout cell = column();
+            cell.setGravity(Gravity.CENTER);
+            TextView glyph = text(item[1], active ? PURPLE : MUTED, 19, true);
+            glyph.setGravity(Gravity.CENTER);
+            TextView label = text(item[2], active ? TEXT : MUTED, 10, active);
+            label.setGravity(Gravity.CENTER);
+            cell.addView(glyph);
+            cell.addView(label);
+            cell.setPadding(0, dp(3), 0, dp(3));
+            cell.setOnClickListener(v -> navigate(key));
+            bar.addView(cell, new LinearLayout.LayoutParams(0, dp(49), 1));
+        }
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.topMargin = dp(8);
+        p.bottomMargin = dp(5);
+        parent.addView(bar, p);
+    }
+
+    private void navigate(String key) {
+        switch (key) {
+            case "chats": showChats(); break;
+            case "contacts": showContacts(); break;
+            case "gifts": showGifts(); break;
+            case "profile": showProfile(); break;
+            default: showSettings(); break;
+        }
+    }
+
+    private void showWelcome() {
+        currentTab = "welcome";
+        screen("Общение в твоём ритме", "Знакомься с NN — самостоятельным мессенджером с собственным стилем.", false);
+        LinearLayout hero = panel();
+        TextView logo = text("NN", Color.WHITE, 54, true);
+        logo.setGravity(Gravity.CENTER);
+        logo.setBackground(gradient(PURPLE, 0xFF4F9BEE, 34));
+        LinearLayout.LayoutParams logoParams = new LinearLayout.LayoutParams(dp(116), dp(116));
+        logoParams.gravity = Gravity.CENTER_HORIZONTAL;
+        hero.addView(logo, logoParams);
+        TextView line = text("ТВОИ ЛЮДИ. ТВОИ МОМЕНТЫ.", TEXT, 13, true);
+        line.setGravity(Gravity.CENTER);
+        line.setPadding(0, dp(22), 0, dp(8));
+        hero.addView(line);
+        TextView desc = text("Личные диалоги, группы, профили и коллекционные подарки NN. Создай свой профиль и исследуй приложение.", MUTED, 14, false);
+        desc.setGravity(Gravity.CENTER);
+        desc.setLineSpacing(dp(4), 1f);
+        hero.addView(desc);
+        content.addView(hero);
+        spacer(content, 16);
+        actionCard(content, "✦", "Создать аккаунт", "Выбери имя, username и аватар", this::showRegistration, PURPLE);
+        actionCard(content, "↗", "У меня уже есть профиль", "Открыть локальный профиль на этом устройстве", () -> {
+            String name = prefs.getString("name", "");
+            if (name.isEmpty()) showRegistration();
+            else { displayName = name; showHome(); }
+        }, CYAN);
+        TextView note = text("Демо-версия: профиль и тестовые данные хранятся только на устройстве. Серверная регистрация ещё не подключена.", MUTED, 11, false);
+        note.setGravity(Gravity.CENTER);
+        note.setPadding(dp(8), dp(16), dp(8), dp(8));
+        content.addView(note);
+    }
+
+    private void showRegistration() {
+        currentTab = "registration";
+        screen("Твой профиль NN", "Пара настроек — и можно знакомиться с приложением.", false);
+        LinearLayout avatarPanel = panel();
+        TextView avatarPreview = text(selectedAvatar, TEXT, 48, true);
+        avatarPreview.setGravity(Gravity.CENTER);
+        avatarPanel.addView(avatarPreview, new LinearLayout.LayoutParams(-1, dp(82)));
+        TextView choose = text("ВЫБЕРИ АВАТАР", MUTED, 10, true);
+        choose.setGravity(Gravity.CENTER);
+        avatarPanel.addView(choose);
+        LinearLayout choices = row();
+        String[] avatars = {"🌙", "🦊", "🐸", "⭐", "🪐", "🐼"};
+        for (String value : avatars) {
+            TextView option = text(value, TEXT, 25, true);
+            option.setGravity(Gravity.CENTER);
+            option.setBackground(round(value.equals(selectedAvatar) ? PANEL_ALT : BG, 15));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(54), 1);
+            p.setMargins(dp(3), dp(10), dp(3), 0);
+            choices.addView(option, p);
+            option.setOnClickListener(v -> { selectedAvatar = value; showRegistration(); });
+        }
+        avatarPanel.addView(choices);
+        content.addView(avatarPanel);
+        spacer(content, 14);
+        EditText name = field("Как тебя называть", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        EditText username = field("@username — латиница, цифры и _", InputType.TYPE_CLASS_TEXT);
+        name.setText(prefs.getString("name", ""));
+        username.setText(prefs.getString("username", ""));
+        content.addView(name);
+        spacer(content, 9);
+        content.addView(username);
+        spacer(content, 16);
+        actionButton(content, "Продолжить", "Создать локальный профиль", PURPLE, () -> {
+            String n = name.getText().toString().trim();
+            String u = NativeCore.normalizeUsername(username.getText().toString());
+            if (n.length() < 2) { name.setError("Укажи имя (минимум 2 символа)"); return; }
+            if (!NativeCore.isUsernameValid(u)) { username.setError("Username: 3–24 символа, латиница, цифры или _"); return; }
+            displayName = n;
+            prefs.edit().putString("name", n).putString("username", u)
+                    .putString("avatar", selectedAvatar).apply();
+            showHome();
+        });
+        textAction(content, "Назад", MUTED, this::showWelcome);
+    }
+
+    private void showHome() {
+        currentTab = "chats";
+        screen("Привет, " + (displayName.isEmpty() ? "друг" : displayName) + " ✨", "Твоё пространство для общения и маленьких радостей.", true);
+        LinearLayout hero = panel();
+        hero.setBackground(gradient(0xFF483C94, 0xFF245B80, 24));
+        TextView kicker = text("NN MESSENGER", 0xFFD8D0FF, 10, true);
+        hero.addView(kicker);
+        TextView title = text("Будь на связи.\nОставайся собой.", Color.WHITE, 25, true);
+        title.setPadding(0, dp(10), 0, dp(8));
+        hero.addView(title);
+        TextView sub = text("Личные сообщения, сообщества и подарки — в одном месте.", 0xFFE0E7FF, 13, false);
+        hero.addView(sub);
+        LinearLayout stats = row();
+        stats.setPadding(0, dp(18), 0, 0);
+        addHeroStat(stats, "0", "новых");
+        addHeroStat(stats, "6", "подарков");
+        addHeroStat(stats, "∞", "идей");
+        hero.addView(stats);
+        content.addView(hero);
+
+        spacer(content, 15);
+        section("БЫСТРЫЙ ДОСТУП");
+        actionCard(content, "✉", "Мои сообщения", "Открыть диалоги и избранное", this::showChats, PURPLE);
+        actionCard(content, "🎁", "Коллекция подарков", "Смотри оригинальные подарки NN", this::showGifts, GOLD);
+        actionCard(content, "♙", "Люди и контакты", "Твои знакомые в NN", this::showContacts, CYAN);
+
+        spacer(content, 12);
+        section("ТВОЙ АККАУНТ");
+        LinearLayout profile = row();
+        profile.setGravity(Gravity.CENTER_VERTICAL);
+        profile.setPadding(dp(15), dp(14), dp(15), dp(14));
+        profile.setBackground(round(PANEL, 18));
+        TextView avatar = text(prefs.getString("avatar", "🌙"), TEXT, 31, true);
+        avatar.setGravity(Gravity.CENTER);
+        profile.addView(avatar, new LinearLayout.LayoutParams(dp(54), dp(54)));
+        LinearLayout info = column();
+        info.setPadding(dp(12), 0, 0, 0);
+        info.addView(text(displayName, TEXT, 16, true));
+        info.addView(text("@" + prefs.getString("username", "nn_user"), MUTED, 12, false));
+        profile.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView arrow = text("›", MUTED, 28, false);
+        profile.addView(arrow);
+        profile.setOnClickListener(v -> showProfile());
+        content.addView(profile);
+        spacer(content, 12);
+        TextView demo = text("РЕЖИМ ПРОТОТИПА  ·  ДАННЫЕ ЛОКАЛЬНЫЕ", MUTED, 9, true);
+        demo.setGravity(Gravity.CENTER);
+        demo.setPadding(0, dp(5), 0, dp(10));
+        content.addView(demo);
+    }
+
+    private void showChats() {
+        currentTab = "chats";
+        screen("Сообщения", "Твои диалоги, группы и сохранённые заметки.", true);
+        actionCard(content, "＋", "Новый чат или группа", "Создать локальный диалог для демонстрации", this::showNewChatDialog, PURPLE);
+        spacer(content, 10);
+        EditText search = field("⌕   Поиск по чатам", InputType.TYPE_CLASS_TEXT);
+        content.addView(search);
+        spacer(content, 12);
+        section("ВСЕ ДИАЛОГИ");
+        LinearLayout results = column();
+        content.addView(results);
+        renderChats(results, "");
+        search.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { renderChats(results, s.toString()); }
+            @Override public void afterTextChanged(Editable e) {}
+        });
+        spacer(content, 10);
+        TextView hint = text("Это локальные демонстрационные диалоги. Доставка сообщений на другие устройства появится после подключения сервера NN.", MUTED, 11, false);
+        content.addView(hint);
+    }
+
+    private void renderChats(LinearLayout target, String query) {
+        target.removeAllViews();
+        String q = query == null ? "" : query.toLowerCase(Locale.ROOT).trim();
+        boolean any = false;
+        for (int i = 0; i < chatNames.size(); i++) {
+            String name = chatNames.get(i);
+            if (!name.toLowerCase(Locale.ROOT).contains(q)) continue;
+            any = true;
+            addChatRow(target, name, chatAvatars[i % chatAvatars.length], i == 0 ? "Личные заметки и ссылки" : "Демонстрационный чат NN", i == 0 ? "Закреплено" : "Демо");
+        }
+        if (!any) {
+            TextView empty = text("Ничего не найдено. Попробуй другое название.", MUTED, 13, false);
+            empty.setPadding(dp(8), dp(24), dp(8), dp(24));
+            target.addView(empty);
+        }
+    }
+
+    private void addChatRow(LinearLayout parent, String name, String avatar, String preview, String state) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(12), dp(11), dp(12), dp(11));
+        item.setBackground(round(PANEL, 17));
+        TextView av = text(avatar, TEXT, 25, true);
+        av.setGravity(Gravity.CENTER);
+        av.setBackground(round(PANEL_ALT, 17));
+        item.addView(av, new LinearLayout.LayoutParams(dp(52), dp(52)));
+        LinearLayout details = column();
+        details.setPadding(dp(12), 0, 0, 0);
+        details.addView(text(name, TEXT, 15, true));
+        details.addView(text(preview, MUTED, 11, false));
+        item.addView(details, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView marker = text(state, state.equals("Закреплено") ? GOLD : CYAN, 9, true);
+        item.addView(marker);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = dp(8);
+        parent.addView(item, p);
+        item.setOnClickListener(v -> { currentChat = name; showChat(); });
+    }
+
+    private void showNewChatDialog() {
+        EditText input = field("Название чата или группы", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        new AlertDialog.Builder(this).setTitle("Новый диалог").setView(input)
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Создать", (dialog, which) -> {
+                    String name = input.getText().toString().trim();
+                    if (name.isEmpty()) { toast("Введи название"); return; }
+                    if (!chatNames.contains(name)) chatNames.add(name);
+                    currentChat = name;
+                    showChat();
+                }).show();
+    }
+
+    private void showChat() {
+        currentTab = "chat";
+        screen(currentChat, "Локальный диалог · NN demo", true);
+        LinearLayout intro = panel();
+        intro.setGravity(Gravity.CENTER);
+        TextView av = text("💬", TEXT, 36, true);
+        av.setGravity(Gravity.CENTER);
+        intro.addView(av);
+        TextView introTitle = text(currentChat, TEXT, 17, true);
+        introTitle.setGravity(Gravity.CENTER);
+        introTitle.setPadding(0, dp(8), 0, dp(3));
+        intro.addView(introTitle);
+        TextView introSub = text("История этого диалога хранится только в этой демо-сессии.", MUTED, 11, false);
+        introSub.setGravity(Gravity.CENTER);
+        intro.addView(introSub);
+        content.addView(intro);
+        spacer(content, 14);
+        LinearLayout messages = column();
+        content.addView(messages);
+        ArrayList<String> history = localMessages.get(currentChat);
+        if (history == null) {
+            history = new ArrayList<>();
+            history.add("Добро пожаловать в NN! Это пример локального чата.");
+            localMessages.put(currentChat, history);
+        }
+        for (String message : history) addBubble(messages, message, true);
+        spacer(content, 12);
+        LinearLayout composer = row();
+        composer.setGravity(Gravity.CENTER_VERTICAL);
+        EditText message = field("Написать сообщение…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        composer.addView(message, new LinearLayout.LayoutParams(0, dp(52), 1));
+        TextView send = text("➤", Color.WHITE, 19, true);
+        send.setGravity(Gravity.CENTER);
+        send.setBackground(gradient(PURPLE, 0xFF5C91F2, 16));
+        LinearLayout.LayoutParams sendParams = new LinearLayout.LayoutParams(dp(52), dp(52));
+        sendParams.leftMargin = dp(8);
+        composer.addView(send, sendParams);
+        content.addView(composer);
+        send.setOnClickListener(v -> {
+            String value = message.getText().toString().trim();
+            if (value.isEmpty()) return;
+            localMessages.get(currentChat).add(value);
+            showChat();
+        });
+        spacer(content, 8);
+        textAction(content, "＋  Вложения  ·  фото, видео и файлы появятся после подключения хранилища", MUTED,
+                () -> toast("Загрузка файлов появится на следующем этапе с сервером NN."));
+    }
+
+    private void addBubble(LinearLayout parent, String value, boolean incoming) {
+        TextView bubble = text(value, TEXT, 14, false);
+        bubble.setPadding(dp(14), dp(11), dp(14), dp(11));
+        bubble.setBackground(round(incoming ? PANEL_ALT : 0xFF51448D, 17));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
+        p.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        p.gravity = incoming ? Gravity.START : Gravity.END;
+        p.bottomMargin = dp(7);
+        p.leftMargin = incoming ? 0 : dp(34);
+        p.rightMargin = incoming ? dp(34) : 0;
+        parent.addView(bubble, p);
+    }
+
+    private void showContacts() {
+        currentTab = "contacts";
+        screen("Люди", "Контакты и новые знакомства в NN.", true);
+        actionCard(content, "＋", "Пригласить друга", "Ссылки-приглашения подключим с аккаунтами NN", () -> toast("Приглашения появятся после запуска серверной части."), CYAN);
+        spacer(content, 12);
+        section("ДЕМО-КОНТАКТЫ");
+        for (int i = 0; i < contactNames.length; i++) {
+            final String name = contactNames[i];
+            LinearLayout row = row();
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(dp(12), dp(10), dp(12), dp(10));
+            row.setBackground(round(PANEL, 16));
+            TextView avatar = text(contactAvatars[i], TEXT, 24, true);
+            avatar.setGravity(Gravity.CENTER);
+            row.addView(avatar, new LinearLayout.LayoutParams(dp(46), dp(46)));
+            LinearLayout info = column();
+            info.setPadding(dp(12), 0, 0, 0);
+            info.addView(text(name, TEXT, 14, true));
+            info.addView(text("Профиль-пример · пока не в сети", MUTED, 10, false));
+            row.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView start = text("Написать", CYAN, 11, true);
+            row.addView(start);
+            row.setOnClickListener(v -> { currentChat = name; if (!chatNames.contains(name)) chatNames.add(name); showChat(); });
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+            p.bottomMargin = dp(7);
+            content.addView(row, p);
+        }
+    }
+
+    private void showGifts() {
+        currentTab = "gifts";
+        screen("Подарки NN", "Собирай коллекции и делись символами внимания.", true);
+        LinearLayout balance = panel();
+        balance.setBackground(gradient(0xFF59469B, 0xFF263F6D, 22));
+        TextView label = text("ТВОЙ ДЕМО-БАЛАНС", 0xFFDCD4FF, 10, true);
+        balance.addView(label);
+        LinearLayout amounts = row();
+        amounts.setPadding(0, dp(10), 0, dp(6));
+        addBalance(amounts, "✦  " + prefs.getLong("stars", 0), "NN Stars");
+        addBalance(amounts, "◆  " + prefs.getLong("grams", 0), "NN Grams");
+        balance.addView(amounts);
+        content.addView(balance);
+        spacer(content, 12);
+        actionCard(content, "▣", "Моя коллекция", "Посмотреть подарки, которые ты сохранил", this::showInventory, GOLD);
+        spacer(content, 8);
+        section("КАТАЛОГ ПОДАРКОВ");
+        TextView note = text("Оригинальные дизайны NN. Цены и редкость демонстрационные; покупок и реальных платежей нет.", MUTED, 11, false);
+        note.setPadding(0, 0, 0, dp(10));
+        content.addView(note);
+        JSONArray gifts = giftCatalog();
+        for (int i = 0; i < gifts.length(); i += 2) {
+            LinearLayout gridRow = row();
+            JSONObject left = gifts.optJSONObject(i);
+            JSONObject right = i + 1 < gifts.length() ? gifts.optJSONObject(i + 1) : null;
+            if (left != null) gridRow.addView(giftTile(left), new LinearLayout.LayoutParams(0, -2, 1));
+            if (right != null) {
+                View gap = new View(this);
+                gridRow.addView(gap, new LinearLayout.LayoutParams(dp(8), 1));
+                gridRow.addView(giftTile(right), new LinearLayout.LayoutParams(0, -2, 1));
+            } else {
+                gridRow.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
+            }
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+            p.bottomMargin = dp(8);
+            content.addView(gridRow, p);
+        }
+        spacer(content, 6);
+        TextView safety = text("NN Stars и NN Grams пока являются только тестовыми счётчиками внутри приложения и не имеют денежной стоимости.", MUTED, 10, false);
+        content.addView(safety);
+    }
+
+    private JSONArray giftCatalog() {
+        try { return new JSONArray(NativeCore.giftCatalogJson()); }
+        catch (Exception error) { return new JSONArray(); }
+    }
+
+    private View giftTile(JSONObject gift) {
+        LinearLayout tile = column();
+        tile.setPadding(dp(12), dp(13), dp(12), dp(13));
+        tile.setBackground(round(PANEL, 18));
+        TextView emoji = text(gift.optString("emoji", "🎁"), TEXT, 38, true);
+        emoji.setGravity(Gravity.CENTER);
+        tile.addView(emoji, new LinearLayout.LayoutParams(-1, dp(70)));
+        TextView name = text(gift.optString("name", "Подарок NN"), TEXT, 13, true);
+        name.setGravity(Gravity.CENTER);
+        tile.addView(name);
+        TextView rarity = text(gift.optString("rarity", "Коллекционный"), PURPLE, 10, true);
+        rarity.setGravity(Gravity.CENTER);
+        rarity.setPadding(0, dp(5), 0, dp(3));
+        tile.addView(rarity);
+        TextView price = text("✦  " + gift.optInt("price", 0) + " Stars", GOLD, 11, true);
+        price.setGravity(Gravity.CENTER);
+        tile.addView(price);
+        tile.setOnClickListener(v -> showGiftDetail(gift));
+        return tile;
+    }
+
+    private void showGiftDetail(JSONObject gift) {
+        currentTab = "gift_detail";
+        String id = gift.optString("id");
+        screen(gift.optString("name", "Подарок"), "Коллекционный предмет NN.", true);
+        LinearLayout hero = panel();
+        TextView emoji = text(gift.optString("emoji", "🎁"), TEXT, 76, true);
+        emoji.setGravity(Gravity.CENTER);
+        hero.addView(emoji, new LinearLayout.LayoutParams(-1, dp(150)));
+        TextView rarity = text(gift.optString("rarity", "Коллекционный").toUpperCase(Locale.ROOT), GOLD, 10, true);
+        rarity.setGravity(Gravity.CENTER);
+        hero.addView(rarity);
+        TextView description = text(gift.optString("description", "Оригинальный подарок из коллекции NN."), MUTED, 13, false);
+        description.setGravity(Gravity.CENTER);
+        description.setPadding(dp(8), dp(10), dp(8), dp(12));
+        hero.addView(description);
+        content.addView(hero);
+        spacer(content, 12);
+        actionCard(content, "✦", "Цена: " + gift.optInt("price", 0) + " NN Stars", "Демонстрационная стоимость каталога", () -> toast("Это тестовая цена, реальные покупки не подключены."), GOLD);
+        spacer(content, 8);
+        actionButton(content, "Добавить в мою коллекцию", "Локальное демо-действие", PURPLE, () -> {
+            Set<String> owned = new HashSet<>(prefs.getStringSet("owned_gifts", new HashSet<>()));
+            if (owned.add(id)) prefs.edit().putStringSet("owned_gifts", owned).apply();
+            toast("Подарок добавлен в локальную коллекцию NN.");
+            showInventory();
+        });
+        textAction(content, "←  Назад к каталогу", MUTED, this::showGifts);
+    }
+
+    private void showInventory() {
+        currentTab = "inventory";
+        screen("Моя коллекция", "Твои сохранённые подарки NN.", true);
+        Set<String> owned = prefs.getStringSet("owned_gifts", new HashSet<>());
+        JSONArray gifts = giftCatalog();
+        int count = 0;
+        for (int i = 0; i < gifts.length(); i++) {
+            JSONObject gift = gifts.optJSONObject(i);
+            if (gift != null && owned.contains(gift.optString("id"))) {
+                count++;
+                content.addView(giftTile(gift));
+                spacer(content, 8);
+            }
+        }
+        if (count == 0) {
+            LinearLayout empty = panel();
+            TextView icon = text("🎁", TEXT, 52, true);
+            icon.setGravity(Gravity.CENTER);
+            empty.addView(icon, new LinearLayout.LayoutParams(-1, dp(86)));
+            TextView title = text("Коллекция пока пуста", TEXT, 16, true);
+            title.setGravity(Gravity.CENTER);
+            empty.addView(title);
+            TextView sub = text("Открой каталог и добавь первый подарок в демо-коллекцию.", MUTED, 12, false);
+            sub.setGravity(Gravity.CENTER);
+            sub.setPadding(0, dp(7), 0, dp(10));
+            empty.addView(sub);
+            content.addView(empty);
+        }
+        spacer(content, 8);
+        textAction(content, "←  К подаркам", MUTED, this::showGifts);
+    }
+
+    private void showProfile() {
+        currentTab = "profile";
+        screen("Профиль", "Твоя карточка в пространстве NN.", true);
+        LinearLayout profile = panel();
+        TextView avatar = text(prefs.getString("avatar", "🌙"), TEXT, 58, true);
+        avatar.setGravity(Gravity.CENTER);
+        avatar.setBackground(round(PANEL_ALT, 30));
+        LinearLayout.LayoutParams av = new LinearLayout.LayoutParams(dp(116), dp(116));
+        av.gravity = Gravity.CENTER_HORIZONTAL;
+        profile.addView(avatar, av);
+        TextView name = text(displayName, TEXT, 23, true);
+        name.setGravity(Gravity.CENTER);
+        name.setPadding(0, dp(13), 0, dp(3));
+        profile.addView(name);
+        TextView username = text("@" + prefs.getString("username", "nn_user"), CYAN, 13, true);
+        username.setGravity(Gravity.CENTER);
+        profile.addView(username);
+        TextView about = text(prefs.getString("about", "Рад(а) быть частью NN ✨"), MUTED, 12, false);
+        about.setGravity(Gravity.CENTER);
+        about.setPadding(dp(5), dp(10), dp(5), dp(3));
+        profile.addView(about);
+        content.addView(profile);
+        spacer(content, 12);
+        LinearLayout stats = row();
+        addMiniStat(stats, String.valueOf(chatNames.size()), "диалогов");
+        addMiniStat(stats, String.valueOf(prefs.getStringSet("owned_gifts", new HashSet<>()).size()), "подарков");
+        addMiniStat(stats, "NN", "community");
+        content.addView(stats);
+        spacer(content, 12);
+        actionCard(content, "✎", "Редактировать профиль", "Имя, аватар и описание", this::showEditProfile, PURPLE);
+        actionCard(content, "▣", "Мои подарки", "Твоя коллекция NN", this::showInventory, GOLD);
+        actionCard(content, "⚙", "Настройки", "Приватность и внешний вид", this::showSettings, CYAN);
+    }
+
+    private void showEditProfile() {
+        currentTab = "edit_profile";
+        screen("Изменить профиль", "Обнови данные своей локальной карточки.", true);
+        EditText name = field("Имя", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
+        name.setText(displayName);
+        EditText about = field("Пара слов о себе", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        about.setText(prefs.getString("about", ""));
+        content.addView(name);
+        spacer(content, 9);
+        content.addView(about);
+        spacer(content, 14);
+        actionButton(content, "Сохранить", "Изменения будут храниться на устройстве", PURPLE, () -> {
+            String newName = name.getText().toString().trim();
+            if (newName.length() < 2) { name.setError("Имя слишком короткое"); return; }
+            displayName = newName;
+            prefs.edit().putString("name", newName).putString("about", about.getText().toString().trim()).apply();
+            showProfile();
+        });
+        textAction(content, "Назад", MUTED, this::showProfile);
+    }
+
+    private void showSettings() {
+        currentTab = "settings";
+        screen("Настройки", "Настрой NN под себя.", true);
+        section("ВНЕШНИЙ ВИД");
+        actionCard(content, "◐", "Тёмная тема", "Ночная палитра NN включена", () -> toast("Другие темы добавим в отдельном обновлении."), PURPLE);
+        section("ПЛАВНОСТЬ АНИМАЦИЙ");
+        String[] modes = {"Обычная", "Плавная", "Очень плавная"};
+        int selected = prefs.getInt("motion", 1);
+        for (int i = 0; i < modes.length; i++) {
+            final int mode = i;
+            actionCard(content, selected == i ? "●" : "○", modes[i], selected == i ? "Выбрано сейчас" : "Нажми, чтобы выбрать", () -> {
+                prefs.edit().putInt("motion", mode).apply();
+                showSettings();
+            }, selected == i ? CYAN : MUTED);
+        }
+        section("УВЕДОМЛЕНИЯ");
+        addSettingToggle("Звуки", "sound_enabled", true, "Звук новых событий");
+        addSettingToggle("Предпросмотр", "preview_enabled", true, "Показывать текст в уведомлении");
+        section("ПРИВАТНОСТЬ");
+        actionCard(content, "◉", "Кто видит мой профиль", prefs.getString("profile_visibility", "Все пользователи"), this::showPrivacy, CYAN);
+        actionCard(content, "⌁", "Заблокированные", "Список пока пуст", () -> toast("Управление блокировками подключим с аккаунтами NN."), MUTED);
+        section("ПРИЛОЖЕНИЕ");
+        actionCard(content, "⚙", "О NN Messenger", NativeCore.coreVersion(), () -> new AlertDialog.Builder(this)
+                .setTitle("NN Messenger 0.2")
+                .setMessage("Самостоятельный проект NN. Android-интерфейс работает вместе с C++17-ядром. Профиль, сообщения и подарки пока локальные демо-данные.")
+                .setPositiveButton("Понятно", null).show(), PURPLE);
+        actionCard(content, "↪", "Выйти из профиля", "Очистить локальные данные аккаунта", () -> new AlertDialog.Builder(this)
+                .setTitle("Выйти из NN?")
+                .setMessage("Локальный профиль будет удалён с этого устройства.")
+                .setNegativeButton("Отмена", null)
+                .setPositiveButton("Выйти", (d, w) -> { prefs.edit().clear().apply(); displayName = ""; selectedAvatar = "🌙"; showWelcome(); })
+                .show(), MUTED);
+    }
+
+    private void addSettingToggle(String title, String key, boolean defaultValue, String subtitle) {
+        boolean enabled = prefs.getBoolean(key, defaultValue);
+        actionCard(content, enabled ? "✓" : "○", title, subtitle + (enabled ? " · Вкл." : " · Выкл."),
+                () -> { prefs.edit().putBoolean(key, !prefs.getBoolean(key, defaultValue)).apply(); showSettings(); },
+                enabled ? CYAN : MUTED);
+    }
+
+    private void showPrivacy() {
+        currentTab = "privacy";
+        screen("Приватность", "Управляй видимостью своего профиля.", true);
+        String[] choices = {"Все пользователи", "Только контакты", "Никто"};
+        String current = prefs.getString("profile_visibility", choices[0]);
+        for (String choice : choices) {
+            actionCard(content, current.equals(choice) ? "●" : "○", choice,
+                    current.equals(choice) ? "Текущий выбор" : "Изменить видимость",
+                    () -> { prefs.edit().putString("profile_visibility", choice).apply(); showPrivacy(); },
+                    current.equals(choice) ? CYAN : MUTED);
+        }
+        TextView note = text("Это локальная настройка интерфейса. Реальная проверка доступа будет работать после подключения сервера.", MUTED, 11, false);
+        note.setPadding(0, dp(12), 0, 0);
+        content.addView(note);
+    }
+
+    private void addHeroStat(LinearLayout parent, String value, String label) {
+        LinearLayout cell = column();
+        cell.addView(text(value, Color.WHITE, 18, true));
+        cell.addView(text(label, 0xFFD8D8F3, 10, false));
+        parent.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
+    }
+
+    private void addBalance(LinearLayout parent, String amount, String label) {
+        LinearLayout cell = column();
+        cell.addView(text(amount, Color.WHITE, 17, true));
+        cell.addView(text(label, 0xFFE3DFFF, 10, false));
+        parent.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
+    }
+
+    private void addMiniStat(LinearLayout parent, String value, String label) {
+        LinearLayout cell = panel();
+        cell.setPadding(dp(10), dp(12), dp(10), dp(12));
+        TextView number = text(value, TEXT, 18, true);
+        number.setGravity(Gravity.CENTER);
+        TextView caption = text(label, MUTED, 10, false);
+        caption.setGravity(Gravity.CENTER);
+        cell.addView(number);
+        cell.addView(caption);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
+        p.setMargins(dp(3), 0, dp(3), 0);
+        parent.addView(cell, p);
+    }
+
+    private void section(String title) {
+        TextView label = text(title, PURPLE, 10, true);
+        label.setLetterSpacing(0.08f);
+        label.setPadding(dp(3), dp(13), 0, dp(8));
+        content.addView(label);
+    }
+
+    private void actionCard(LinearLayout parent, String icon, String title, String subtitle, Runnable action, int accent) {
+        LinearLayout item = row();
+        item.setGravity(Gravity.CENTER_VERTICAL);
+        item.setPadding(dp(13), dp(12), dp(13), dp(12));
+        item.setBackground(round(PANEL, 17));
+        TextView symbol = text(icon, accent, 23, true);
+        symbol.setGravity(Gravity.CENTER);
+        symbol.setBackground(round(PANEL_ALT, 13));
+        item.addView(symbol, new LinearLayout.LayoutParams(dp(44), dp(44)));
+        LinearLayout info = column();
+        info.setPadding(dp(12), 0, dp(5), 0);
+        info.addView(text(title, TEXT, 14, true));
+        TextView detail = text(subtitle, MUTED, 10, false);
+        detail.setPadding(0, dp(3), 0, 0);
+        info.addView(detail);
+        item.addView(info, new LinearLayout.LayoutParams(0, -2, 1));
+        item.addView(text("›", MUTED, 25, false));
+        item.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = dp(8);
+        parent.addView(item, p);
+    }
+
+    private void actionButton(LinearLayout parent, String title, String subtitle, int color, Runnable action) {
+        LinearLayout item = column();
+        item.setGravity(Gravity.CENTER);
+        item.setPadding(dp(15), dp(14), dp(15), dp(14));
+        item.setBackground(gradient(color, 0xFF536FE0, 16));
+        item.addView(text(title, Color.WHITE, 15, true));
+        TextView sub = text(subtitle, 0xFFE5E8FF, 10, false);
+        sub.setPadding(0, dp(3), 0, 0);
+        item.addView(sub);
+        item.setOnClickListener(v -> action.run());
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
+        p.bottomMargin = dp(8);
+        parent.addView(item, p);
+    }
+
+    private void textAction(LinearLayout parent, String label, int color, Runnable action) {
+        TextView t = text(label, color, 12, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(dp(8), dp(14), dp(8), dp(14));
+        t.setOnClickListener(v -> action.run());
+        parent.addView(t);
+    }
+
+    private EditText field(String hint, int inputType) {
+        EditText edit = new EditText(this);
+        edit.setSingleLine(true);
+        edit.setTextSize(14);
+        edit.setTextColor(TEXT);
+        edit.setHintTextColor(MUTED);
+        edit.setHint(hint);
+        edit.setInputType(inputType);
+        edit.setPadding(dp(15), 0, dp(15), 0);
+        edit.setBackground(round(PANEL, 14));
+        edit.setMinHeight(dp(52));
+        return edit;
+    }
+
+    private LinearLayout panel() {
+        LinearLayout p = column();
+        p.setPadding(dp(17), dp(17), dp(17), dp(17));
+        p.setBackground(round(PANEL, 21));
+        return p;
+    }
+
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        return l;
+    }
+
+    private TextView text(String value, int color, int size, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextColor(color);
+        t.setTextSize(size);
+        t.setTypeface(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL);
+        t.setIncludeFontPadding(true);
+        return t;
+    }
+
+    private GradientDrawable round(int color, int radiusDp) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
+    private GradientDrawable gradient(int start, int end, int radiusDp) {
+        GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{start, end});
+        d.setCornerRadius(dp(radiusDp));
+        return d;
+    }
+
+    private void spacer(LinearLayout parent, int height) {
+        View view = new View(this);
+        parent.addView(view, new LinearLayout.LayoutParams(1, dp(height)));
+    }
+
+    private int dp(float value) {
+        return (int) (value * getResources().getDisplayMetrics().density + 0.5f);
+    }
+
+    private void toast(String message) {
+        Toast.makeText(this, message, Toast.LENGTH_SHORT).show();
+    }
 }

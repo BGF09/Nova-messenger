@@ -44,7 +44,7 @@ import com.google.i18n.phonenumbers.Phonenumber;
 /**
  * NN standalone messenger prototype.
  * Native product logic is implemented in C++17; Android views are a thin platform UI layer.
- * Phone signup uses Supabase Auth when project credentials are configured; chats and gifts remain demo data.
+ * Phone signup, cloud chat lists and message exchange use Supabase when a verified session is active; gifts remain demo data.
  */
 public final class MainActivity extends Activity {
     private static final int BG = 0xFF0B1020;
@@ -862,6 +862,7 @@ public final class MainActivity extends Activity {
         composer.addView(send, sendParams);
         content.addView(composer);
         send.setOnClickListener(v -> {
+            final String sendingChatId = activeCloudChatId;
             String value = message.getText().toString().trim();
             if (value.isEmpty()) return;
             localMessages.get(currentChat).add(value);
@@ -922,12 +923,12 @@ public final class MainActivity extends Activity {
             send.setEnabled(false);
             SupabaseAuthClient.getValidSession(this, new SupabaseAuthClient.SessionCallback() {
                 @Override public void onSuccess(String accessToken, String userId) {
-                    SupabaseAuthClient.sendMessage(accessToken, activeCloudChatId, userId, value,
+                    SupabaseAuthClient.sendMessage(accessToken, sendingChatId, userId, value,
                             new SupabaseAuthClient.Callback() {
                         @Override public void onSuccess(JSONObject response) {
                             message.setText("");
                             send.setEnabled(true);
-                            loadCloudMessages(false);
+                            if (sendingChatId.equals(activeCloudChatId)) loadCloudMessages(false);
                         }
                         @Override public void onError(String error) {
                             send.setEnabled(true);
@@ -1273,7 +1274,7 @@ public final class MainActivity extends Activity {
         section("ПРИЛОЖЕНИЕ");
         actionCard(content, "⚙", "О NN Messenger", NativeCore.coreVersion(), () -> new AlertDialog.Builder(this)
                 .setTitle("NN Messenger 0.2")
-                .setMessage("Самостоятельный проект NN. Android-интерфейс работает вместе с C++17-ядром. Профиль, сообщения и подарки пока локальные демо-данные.")
+                .setMessage("Самостоятельный проект NN. Android-интерфейс работает вместе с C++17-ядром. Облачные личные чаты и сообщения доступны через Supabase после настройки сервера. Подарки и NN Stars/Grams пока тестовые.")
                 .setPositiveButton("Понятно", null).show(), PURPLE);
         actionCard(content, "↪", "Выйти из профиля", "Очистить локальные данные аккаунта", () -> new AlertDialog.Builder(this)
                 .setTitle("Выйти из NN?")

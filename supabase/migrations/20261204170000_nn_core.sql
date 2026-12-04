@@ -7,7 +7,7 @@ create sequence if not exists public.nn_user_id_seq start with 2;
 
 create table if not exists public.nn_profiles (
   id uuid primary key references auth.users(id) on delete cascade,
-  nn_id text not null unique check (nn_id ~ '^\\+888 888 [0-9]{6,}$'),
+  nn_id text not null unique check (nn_id ~ '^\+888 888 [0-9]{6,}$'),
   username text not null unique check (username ~ '^[a-z0-9_]{3,24}$'),
   display_name text not null default 'Пользователь NN' check (char_length(display_name) between 2 and 48),
   avatar_url text,
@@ -19,7 +19,7 @@ create table if not exists public.nn_profiles (
 -- Real phone numbers are private and are never exposed via public profiles.
 create table if not exists public.nn_private_accounts (
   user_id uuid primary key references auth.users(id) on delete cascade,
-  phone_e164 text unique check (phone_e164 is null or phone_e164 ~ '^\\+[1-9][0-9]{6,14}$'),
+  phone_e164 text unique check (phone_e164 is null or phone_e164 ~ '^\+[1-9][0-9]{6,14}$'),
   created_at timestamptz not null default now()
 );
 

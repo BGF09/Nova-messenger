@@ -2,9 +2,11 @@ name: Build NN standalone Android
 on:
   workflow_dispatch:
   push:
-    branches: [nn-standalone-client]
+    branches: [nn-standalone-client, nn-supabase-backend]
     paths:
       - 'app/**'
+      - 'supabase/**'
+      - 'docs/**'
       - '*.gradle'
       - 'settings.gradle'
       - 'gradle.properties'

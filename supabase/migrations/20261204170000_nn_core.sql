@@ -329,7 +329,7 @@ begin
   where id = p_user_id;
   if not found then raise exception 'User not found'; end if;
 end;
-$;
+$$;
 
 -- Row Level Security: user-facing clients never receive database-owner privileges.
 alter table public.nn_profiles enable row level security;

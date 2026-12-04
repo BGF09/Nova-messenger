@@ -51,6 +51,7 @@ def main() -> None:
 
     api_id = os.environ.get("NN_API_ID", "").strip()
     api_hash = os.environ.get("NN_API_HASH", "").strip()
+    firebase_configured = bool(os.environ.get("NN_GOOGLE_SERVICES_JSON_B64", "").strip())
     # Without credentials build an explicitly local demo instead of launching
     # Telegram's phone-login flow with invalid APP_ID/APP_HASH values.
     offline_demo = not api_id and not api_hash
@@ -108,7 +109,12 @@ def main() -> None:
     replace_once(build_vars, "public static boolean CHECK_UPDATES = true;", "public static boolean CHECK_UPDATES = false;")
     replace_once(build_vars, "public static boolean IS_BILLING_UNAVAILABLE = false;", "public static boolean IS_BILLING_UNAVAILABLE = true;")
     replace_once(build_vars, "public static boolean SUPPORTS_PASSKEYS = true;", "public static boolean SUPPORTS_PASSKEYS = false;")
-    replace_once(build_vars, "public static boolean SUPPORTS_FPNV = true;", "public static boolean SUPPORTS_FPNV = false;")
+    replace_once(
+        build_vars,
+        "public static boolean SUPPORTS_FPNV = true;",
+        "public static boolean SUPPORTS_FPNV = false;\\n"
+        + "    public static boolean NN_CLOUD_ENABLED = " + ("true" if firebase_configured else "false") + ";",
+    )
 
     # Firebase is already configured through the upstream BoM; add only the
     # NN cloud services needed for roles and public visual profile labels.
@@ -203,6 +209,7 @@ def main() -> None:
     print(f"Android application ID base: com.bgf09.nn (debug suffix: .web)")
     print(f"AppName updated in {changed_app_names} localized resource file(s).")
     print("Profile preview is local-only; profile/account data is not changed.")
+    print(f"NN cloud features enabled: {firebase_configured}")
 
 
 if __name__ == "__main__":

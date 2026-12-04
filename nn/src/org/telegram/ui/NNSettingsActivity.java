@@ -17,6 +17,7 @@ import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
+import org.telegram.messenger.BuildVars;
 import org.telegram.messenger.R;
 import org.telegram.ui.ActionBar.ActionBar;
 import org.telegram.ui.ActionBar.BaseFragment;
@@ -62,11 +63,21 @@ public class NNSettingsActivity extends BaseFragment {
         intro.setPadding(dp(4), 0, dp(4), dp(16));
         content.addView(intro);
 
-        TextView cloudNote = makeText(context,
-                "Облачные функции NN временно отключены в автономной сборке. Настройки и макеты работают локально.",
-                0xFF586174, 13, Typeface.NORMAL);
-        cloudNote.setPadding(dp(4), 0, dp(4), dp(14));
+        String cloudStatus = BuildVars.NN_CLOUD_ENABLED
+                ? "Firebase подключён. Для управления ролями и общими визуальными ID также должны быть развёрнуты Cloud Functions и правила Firestore."
+                : "Firebase не подключён к этой сборке. Общие роли и визуальные ID недоступны; локальные настройки и макеты работают.";
+        TextView cloudNote = makeText(context, cloudStatus, 0xFF586174, 13, Typeface.NORMAL);
+        cloudNote.setPadding(dp(4), 0, dp(4), dp(10));
         content.addView(cloudNote);
+
+        if (BuildVars.NN_CLOUD_ENABLED) {
+            Button ownerConsoleButton = new Button(context);
+            ownerConsoleButton.setText("Открыть NN Owner Console");
+            ownerConsoleButton.setAllCaps(false);
+            ownerConsoleButton.setOnClickListener(v -> presentFragment(new NNOwnerConsoleActivity()));
+            content.addView(ownerConsoleButton, new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, dp(48)));
+        }
 
         LinearLayout animationCard = makeCard(context);
         TextView animationTitle = makeText(context, "Плавность интерфейса", 0xFF172033, 17, Typeface.BOLD);

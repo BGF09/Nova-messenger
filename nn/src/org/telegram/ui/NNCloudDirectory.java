@@ -2,6 +2,8 @@ package org.telegram.ui;
 
 import android.content.Context;
 
+import org.telegram.messenger.BuildVars;
+
 import com.google.android.gms.tasks.Task;
 import com.google.android.gms.tasks.TaskCompletionSource;
 import com.google.firebase.auth.AuthResult;
@@ -23,7 +25,16 @@ public final class NNCloudDirectory {
     private NNCloudDirectory() {
     }
 
+    private static <T> Task<T> cloudUnavailable() {
+        TaskCompletionSource<T> source = new TaskCompletionSource<>();
+        source.setException(new IllegalStateException("NN Cloud is not configured in this build."));
+        return source.getTask();
+    }
+
     public static Task<AuthResult> ensureSignedIn(Context context) {
+        if (!BuildVars.NN_CLOUD_ENABLED) {
+            return cloudUnavailable();
+        }
         FirebaseAuth auth = FirebaseAuth.getInstance();
         if (auth.getCurrentUser() != null) {
             TaskCompletionSource<AuthResult> source = new TaskCompletionSource<>();
@@ -70,6 +81,9 @@ public final class NNCloudDirectory {
     }
 
     public static Task<QuerySnapshot> getAdmins() {
+        if (!BuildVars.NN_CLOUD_ENABLED) {
+            return cloudUnavailable();
+        }
         return FirebaseFirestore.getInstance()
                 .collection("nnUserDirectory")
                 .whereEqualTo("role", "admin")
@@ -77,6 +91,9 @@ public final class NNCloudDirectory {
     }
 
     public static Task<HttpsCallableResult> setRole(String uid, String role) {
+        if (!BuildVars.NN_CLOUD_ENABLED) {
+            return cloudUnavailable();
+        }
         Map<String, Object> data = new HashMap<>();
         data.put("uid", uid);
         data.put("role", role);
@@ -86,6 +103,9 @@ public final class NNCloudDirectory {
     }
 
     public static Task<HttpsCallableResult> setPublicProfile(String telegramUserId, String virtualNumber) {
+        if (!BuildVars.NN_CLOUD_ENABLED) {
+            return cloudUnavailable();
+        }
         Map<String, Object> data = new HashMap<>();
         data.put("telegramUserId", telegramUserId);
         data.put("virtualNumber", virtualNumber);

@@ -44,7 +44,7 @@ public final class SupabaseAuthClient {
     }
 
     public static void requestPhoneOtp(String phoneE164, String displayName, String username, Callback callback) {
-        if (phoneE164 == null || !phoneE164.matches("^\\\\+[1-9][0-9]{6,14}$")) {
+        if (phoneE164 == null || !phoneE164.matches("^\\+[1-9][0-9]{6,14}$")) {
             postError(callback, "Укажи номер в международном формате, например +33123456789.");
             return;
         }

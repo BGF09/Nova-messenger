@@ -43,15 +43,19 @@ public final class SupabaseAuthClient {
                 && !BuildConfig.SUPABASE_ANON_KEY.trim().isEmpty();
     }
 
-    public static void requestPhoneOtp(String phoneE164, Callback callback) {
-        if (phoneE164 == null || !phoneE164.matches("^\\+[1-9][0-9]{6,14}$")) {
+    public static void requestPhoneOtp(String phoneE164, String displayName, String username, Callback callback) {
+        if (phoneE164 == null || !phoneE164.matches("^\\\\+[1-9][0-9]{6,14}$")) {
             postError(callback, "Укажи номер в международном формате, например +33123456789.");
             return;
         }
         JSONObject payload = new JSONObject();
         try {
+            JSONObject metadata = new JSONObject();
+            metadata.put("display_name", displayName == null ? "" : displayName.trim());
+            metadata.put("username", username == null ? "" : username.trim().replace("@", ""));
             payload.put("phone", phoneE164);
             payload.put("create_user", true);
+            payload.put("data", metadata);
         } catch (JSONException error) {
             postError(callback, "Не удалось подготовить запрос.");
             return;
@@ -59,6 +63,15 @@ public final class SupabaseAuthClient {
         execute("POST", "/auth/v1/otp", null, payload, callback);
     }
 
+    public static void getProfile(String accessToken, String userId, Callback callback) {
+        if (accessToken == null || accessToken.trim().isEmpty() || userId == null
+                || !userId.matches("(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")) {
+            postError(callback, "Не удалось проверить профиль аккаунта.");
+            return;
+        }
+        execute("GET", "/rest/v1/nn_profiles?id=eq." + userId + "&select=nn_id,username,display_name,role",
+                accessToken, null, callback);
+    }
     public static void verifyPhoneOtp(String phoneE164, String smsCode, Callback callback) {
         if (phoneE164 == null || !phoneE164.matches("^\\+[1-9][0-9]{6,14}$")) {
             postError(callback, "Номер телефона указан неверно.");
@@ -115,7 +128,14 @@ public final class SupabaseAuthClient {
                 InputStream stream = status >= 200 && status < 300
                         ? connection.getInputStream() : connection.getErrorStream();
                 String responseText = readAll(stream);
-                JSONObject response = responseText.isEmpty() ? new JSONObject() : new JSONObject(responseText);
+                JSONObject response;
+                if (responseText.isEmpty()) {
+                    response = new JSONObject();
+                } else if (responseText.trim().startsWith("[")) {
+                    response = new JSONObject().put("rows", new org.json.JSONArray(responseText));
+                } else {
+                    response = new JSONObject(responseText);
+                }
 
                 if (status >= 200 && status < 300) {
                     MAIN.post(() -> {

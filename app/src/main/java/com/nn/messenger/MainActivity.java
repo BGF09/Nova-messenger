@@ -42,7 +42,7 @@ import com.google.i18n.phonenumbers.Phonenumber;
 /**
  * NN standalone messenger prototype.
  * Native product logic is implemented in C++17; Android views are a thin platform UI layer.
- * All accounts, chats and gifts are local demo data until a real backend is connected.
+ * Phone signup uses Supabase Auth when project credentials are configured; chats and gifts remain demo data.
  */
 public final class MainActivity extends Activity {
     private static final int BG = 0xFF0B1020;
@@ -935,7 +935,7 @@ public final class MainActivity extends Activity {
                 .setTitle("Выйти из NN?")
                 .setMessage("Локальный профиль будет удалён с этого устройства.")
                 .setNegativeButton("Отмена", null)
-                .setPositiveButton("Выйти", (d, w) -> { prefs.edit().clear().apply(); displayName = ""; selectedAvatar = "🌙"; showWelcome(); })
+                .setPositiveButton("Выйти", (d, w) -> { SecureSessionStore.clear(this); prefs.edit().clear().apply(); displayName = ""; selectedAvatar = "🌙"; showWelcome(); })
                 .show(), MUTED);
     }
 

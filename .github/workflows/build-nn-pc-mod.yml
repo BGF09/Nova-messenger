@@ -1,0 +1,113 @@
+name: Build NN Telegram Mod for Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [nn-pc-mod]
+    paths:
+      - ".github/workflows/build-nn-pc-mod.yml"
+      - "desktop/**"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build NN Mod x64
+    runs-on: windows-latest
+    timeout-minutes: 360
+    env:
+      NN_API_ID: ${{ secrets.NN_API_ID }}
+      NN_API_HASH: ${{ secrets.NN_API_HASH }}
+
+    steps:
+      - name: Check out NN project
+        uses: actions/checkout@v4
+
+      - name: Validate Telegram API credentials
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:NN_API_ID) -or [string]::IsNullOrWhiteSpace($env:NN_API_HASH)) {
+            throw "Add NN_API_ID and NN_API_HASH in GitHub Actions repository secrets before building the Telegram-based NN mod."
+          }
+          if ($env:NN_API_ID -notmatch '^\d+$' -or $env:NN_API_HASH -notmatch '^[0-9a-fA-F]{32}$') {
+            throw "The Telegram API secret formats are invalid. Do not paste secrets into logs."
+          }
+          Write-Host "Telegram API secret formats verified."
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: Prepare pinned Telegram Desktop source
+        shell: pwsh
+        run: |
+          git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/telegramdesktop/tdesktop.git tdesktop-source
+          git -C tdesktop-source checkout --detach df09f1467e99a53827426b713ea043210ee99800
+          git -C tdesktop-source submodule update --init --recursive --depth 1
+          New-Item -ItemType Directory -Force tdesktop-source/ThirdParty, tdesktop-source/Libraries/win64 | Out-Null
+
+      - name: Set up MSVC native tools
+        uses: Eden-CI/msvc-dev-cmd@master
+        with:
+          arch: x64
+          sdk: 10.0.26100.0
+          toolset: "14.44"
+
+      - name: Cache third-party dependencies
+        uses: actions/cache@v4
+        with:
+          path: tdesktop-source/ThirdParty
+          key: ${{ runner.os }}-nnmod-third-party-${{ hashFiles('tdesktop-source/Telegram/build/prepare/prepare.py') }}
+          restore-keys: |
+            ${{ runner.os }}-nnmod-third-party-
+
+      - name: Cache Windows x64 libraries
+        uses: actions/cache@v4
+        with:
+          path: tdesktop-source/Libraries/win64
+          key: ${{ runner.os }}-nnmod-win64-libraries-${{ hashFiles('tdesktop-source/Telegram/build/prepare/prepare.py') }}
+          restore-keys: |
+            ${{ runner.os }}-nnmod-win64-libraries-
+
+      - name: Prepare Telegram Desktop dependencies
+        shell: cmd
+        working-directory: tdesktop-source
+        run: Telegram\build\prepare\win.bat skip-release silent
+
+      - name: Apply NN mod patch
+        shell: pwsh
+        run: python desktop/patch.py tdesktop-source
+
+      - name: Configure NN Telegram Mod
+        shell: cmd
+        working-directory: tdesktop-source\Telegram
+        run: >-
+          configure.bat x64
+          -D TDESKTOP_API_ID=%NN_API_ID%
+          -D TDESKTOP_API_HASH=%NN_API_HASH%
+          -D CMAKE_CONFIGURATION_TYPES=Debug
+          -D CMAKE_MSVC_DEBUG_INFORMATION_FORMAT=
+
+      - name: Build NN Telegram Mod
+        shell: cmd
+        working-directory: tdesktop-source
+        run: cmake --build out --config Debug --parallel 2
+
+      - name: Verify NN executable
+        shell: pwsh
+        run: |
+          $exe = "tdesktop-source/out/Debug/NN.exe"
+          if (!(Test-Path $exe)) {
+            throw "NN.exe was not created at the expected Debug output path."
+          }
+          Write-Host "NN Telegram Mod x64 executable created."
+
+      - name: Upload NN Telegram Mod Windows x64
+        uses: actions/upload-artifact@v4
+        with:
+          name: NN-Telegram-Mod-PC-Windows-x64
+          path: tdesktop-source/out/Debug/
+          if-no-files-found: error
+          retention-days: 14
